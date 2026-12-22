@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import zipapp
@@ -17,6 +18,9 @@ from factory.delivery.contracts import Gate
 from factory.intelligence.contracts import TaskAssignment
 from factory.pipelines.contracts import PipelinePlan, PipelineStage
 from factory.quality.contracts import PermissionBoundary, RepairPolicy
+from factory.runtime.authorization import (
+    AuthorizationProviderV1, AuthorizationRequest, check_provider,
+)
 
 
 @dataclass(frozen=True)
@@ -87,8 +91,17 @@ def check_package(workspace: Path, entries: dict[str, str]) -> bool:
 class LocalFactory:
     """Single process coordinator. No network or publication action is exposed."""
 
-    def __init__(self, authority: PermissionBoundary, repair: RepairPolicy):
+    def __init__(
+        self, authority: PermissionBoundary | None, repair: RepairPolicy, *,
+        provider: AuthorizationProviderV1 | None = None, provider_id: str | None = None,
+    ):
+        if (authority is None) == (provider is None) or (provider is None) != (provider_id is None):
+            raise ValueError("configure exactly one permission path; provider requires an identity")
+        if provider is not None and not provider_id:
+            raise ValueError("provider identity is required")
         self.authority = authority
+        self.provider = provider
+        self.provider_id = provider_id
         self.repair = repair
 
     def plan(self, objective: Objective) -> PipelinePlan:
@@ -97,9 +110,16 @@ class LocalFactory:
             raise Blocked("no compatible registered executable scaffold")
         return PipelinePlan(entry.tier, tuple(PipelineStage(name, name) for name in TASKS))
 
-    def run(self, objective: Objective, output_root: Path, *, faulty_fixture: bool = False) -> Path:
-        """Create a new evidence directory and execute only the registered local graph."""
-        job = JobId("synthetic-" + uuid4().hex)
+    def run(
+        self, objective: Objective, output_root: Path, *,
+        faulty_fixture: bool = False, job_id: JobId | None = None,
+    ) -> Path:
+        """Execute the local graph; a provider run must name its preapproved job."""
+        if self.provider is not None and job_id is None:
+            raise ValueError("provider mode requires a preselected synthetic job ID")
+        if job_id is not None and not re.fullmatch(r"synthetic-[0-9a-f]{32}", job_id):
+            raise ValueError("invalid synthetic job ID")
+        job = job_id or JobId("synthetic-" + uuid4().hex)
         workspace = output_root.resolve() / job
         workspace.mkdir(mode=0o700, parents=False)
         evidence = workspace / "audit.jsonl"
@@ -118,13 +138,27 @@ class LocalFactory:
         def permit(action: str) -> None:
             principal = PRINCIPALS.get(action)
             allowed = False
-            if principal is not None:
+            fields = {"mode": "legacy_local"}
+            if principal is not None and self.provider is not None:
+                assert self.provider_id is not None
+                request = AuthorizationRequest(
+                    job, objective.project.id, principal, principal, action, resource,
+                )
+                decision = check_provider(self.provider, self.provider_id, request)
+                allowed = decision.allowed
+                fields = {
+                    "mode": "provider_v1", "version": request.version,
+                    "executor": request.executor, "project": request.project_id,
+                    "reason": decision.reason, "provider_id": decision.provider_id,
+                    "decision_id": decision.decision_id, "evidence_reference": decision.evidence_reference,
+                }
+            elif principal is not None and self.authority is not None:
                 try:
                     allowed = self.authority.permits(principal, action, resource) is True
                 except Exception as exc:
                     record("authority_unavailable", action=action, error=type(exc).__name__)
             record("authorization", action=action, principal=principal,
-                   resource=resource, allowed=allowed)
+                   resource=resource, allowed=allowed, **fields)
             if not allowed:
                 raise AuthorizationLost(action)
 
