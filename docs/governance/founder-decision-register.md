@@ -1,0 +1,23 @@
+<!-- coderabbit-ai-generated:v1 -->
+
+# Founder decision register
+
+This is an evidence inventory, not an authorization or a policy decision.
+The Founder-issued Revision 2 and 2.1 requests contain directives; the
+repository also contains designs produced in response. No independent
+acceptance record for the proposed designs or the four specific decisions
+below was found in the available committed history.
+
+| Decision | Existing documented position and evidence | Approval status | Decision remaining |
+| --- | --- | --- | --- |
+| MAX-STANDARDS ownership | [MAX-STANDARDS architecture](../standards/max-standards-architecture.md) describes a responsible policy owner; [technical decisions](../technical-decisions.md) says to assign policy owners. No named owner or delegate is recorded. | Role is a proposed design; named appointment not found. | Founder identify the accountable owner, delegation, reviewer and authority boundaries. |
+| Standards review intervals | [Standards provenance](../standards/standards-provenance.md) proposes expiry or next-review conditions and reassessment; [technical decisions](../technical-decisions.md) leaves cadence open. | Freshness controls are documented design; no interval approved in the inspected repository. | Founder choose review cadence or conditions, ownership and treatment of missed reviews. |
+| Qualification thresholds | [Platform matrix](../standards/platform-qualification-matrix.md) lists tier areas; [human gameplay](../standards/human-gameplay-qualification.md) says thresholds and sample sizes require approved policy; [technical decisions](../technical-decisions.md) leaves thresholds and evidence open. | Categories and requirement for evidence are recorded; numeric thresholds and acceptance authority not found. | Founder approve applicable thresholds, evidence quality, coverage, and accountable evaluators by product/platform. |
+| Exception and waiver authority | [Technical decisions](../technical-decisions.md) leaves warning, override and exception approval open; [MAX-STANDARDS architecture](../standards/max-standards-architecture.md) says internal overrides cannot waive platform policy. | Proposed safety boundary and unresolved decision; no specific waiver authority or process established. | Founder decide whether internal exceptions are allowed, approval roles, scope, evidence, expiry and audit; external platform decisions remain with the platform. |
+
+Revision 2 explicitly requires a missing blocking requirement to prevent Gate A;
+that directive is not evidence of a numerical threshold or an authorized waiver.
+The documented interim approach to unresolved or stale evidence is a design
+position, not proof of operational enforcement or Founder acceptance of every
+detail. See [source register](governing-source-register.md) for limits and
+[reconciliation report](discovery-reconciliation-report.md) for next steps.
