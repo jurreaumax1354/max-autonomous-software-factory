@@ -19,7 +19,28 @@ For **each** row supply an independently verifiable decision ID, appointed signe
 | S / MAX-SIM service and Portal environment owners | SimBinding, SimAuthority.authorize, SimReceiptTrust.authentic; one named simulator and simulated lifecycle only | Register destination, issuer, transport, independent verifier key reference, custody/rotation policy and replay store; prove invalidation and signed rejection | Pending; yes, simulation permission only; no AUTH-4 |
 | F / Factory service owner + evidence custodian | FactoryInbox, LocalFactory.run, GateBSimVerifier.evaluate; own private endpoint and evidence acceptance | Confirm endpoint audience, append-only audit and receipt linkage, restart/reconciliation store, retention, removal receipt and independent recovery witness | Pending; yes, execution and restricted custody/read access |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ad4645ee68aa02b3e9748c613915525938ef4d3c7deecffe8a4944bea67893ad -->
+
+## Owner evidence register — ATTESTATION-001
+
+**0/6 verified · operational connection BLOCKED · activation DISABLED.** The [v1 intake contract](owner-attestation-001.md) extends the six rows above. The [machine-readable packet policy](../config/owner-attestations.json) uses stable owner keys. Dependencies below are cross-checks before joint clearance; the six decisions can be prepared independently. Founder track approval stands.
+
+| Owner system / packet | Responsible approver role | State | Outstanding packet evidence | Related owner keys |
+| --- | --- | --- | --- | --- |
+| [BEEMAX / Portal](owner-approval/beemax.md) | BEEMAX operator and Portal transport owner | REQUEST_PREPARED | caller, transport, integrity, results, withdrawal | portal, factory, governor |
+| [ICVS / Kernel](owner-approval/icvs.md) | ICVS and Kernel operator | REQUEST_PREPARED | registry, mapping, assignment, lease, result | portal, governor |
+| [Portal execution environment](owner-approval/portal.md) | Portal environment owner | REQUEST_PREPARED | mode, namespace, limits, stop, recovery | icvs, governor, factory |
+| [Governor / Manufacturing Authority](owner-approval/governor.md) | Governor and manufacturing authority owner | REQUEST_PREPARED | provider, translation, issuance, withdrawal, delegation | factory, portal, icvs |
+| [MAX-SIM / Portal](owner-approval/sim.md) | MAX-SIM service and Portal environment owners | REQUEST_PREPARED | destination, issuer, custody, withdrawal, receipt | governor, factory, portal |
+| [Factory evidence custody](owner-approval/factory.md) | Factory service owner and evidence custodian | REQUEST_PREPARED | endpoint, storage, acceptance, recovery, retention | beemax, icvs, portal, governor, sim |
+
+For **each** row: no dispatch receipt, no named approver established, no evidence received, identity/authority/decision/revocation files missing, verification UNVERIFIED, expiry unknown and revocation unknown. No independent verifier or verification timestamp is recorded. No owner response was inferred. Run the [offline register](../tools/owner_attestations.py) with current evidence to derive the next dated assessment. A separate verified operational authorization is mandatory even if every row becomes VERIFIED.
+
 ## Source-to-connection map
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Authority
 

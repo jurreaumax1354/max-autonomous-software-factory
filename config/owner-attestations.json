@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "review_sha256": null,
+  "repositories": {
+    "jurreaumax1354/max-autonomous-software-factory": "6e0bf97bda13b8b5aca84c34a0b33ef1d147b78a",
+    "jurreaumax1354/max-portal": "7205d487557dbe105c9640faceef37fdbd2e88aa"
+  },
+  "owners": {
+    "beemax": {
+      "system": "BEEMAX / Portal",
+      "role": "BEEMAX operator and Portal transport owner",
+      "interface": "PythonFactoryTransport.exchange → FactoryInbox.submit/read",
+      "action": "submit-status-result",
+      "dependencies": [
+        "portal",
+        "factory",
+        "governor"
+      ],
+      "evidence": [
+        "caller",
+        "transport",
+        "integrity",
+        "results",
+        "withdrawal"
+      ],
+      "packet": "docs/owner-approval/beemax.md",
+      "dispatch_reference": null
+    },
+    "icvs": {
+      "system": "ICVS / Kernel",
+      "role": "ICVS and Kernel operator",
+      "interface": "icvRegistryApi → projectsApi → handleProjectICV",
+      "action": "one-scoped-task",
+      "dependencies": [
+        "portal",
+        "governor"
+      ],
+      "evidence": [
+        "registry",
+        "mapping",
+        "assignment",
+        "lease",
+        "result"
+      ],
+      "packet": "docs/owner-approval/icvs.md",
+      "dispatch_reference": null
+    },
+    "portal": {
+      "system": "Portal execution environment",
+      "role": "Portal environment owner",
+      "interface": "PROJECT_ICV_EXECUTOR / withEmbeddedProjectICV",
+      "action": "one-isolated-workspace",
+      "dependencies": [
+        "icvs",
+        "governor",
+        "factory"
+      ],
+      "evidence": [
+        "mode",
+        "namespace",
+        "limits",
+        "stop",
+        "recovery"
+      ],
+      "packet": "docs/owner-approval/portal.md",
+      "dispatch_reference": null
+    },
+    "governor": {
+      "system": "Governor / Manufacturing Authority",
+      "role": "Governor and manufacturing authority owner",
+      "interface": "GrantResolver.resolve → AuthorizationProviderV1.decide",
+      "action": "one-job-decision-scope",
+      "dependencies": [
+        "factory",
+        "portal",
+        "icvs"
+      ],
+      "evidence": [
+        "provider",
+        "translation",
+        "issuance",
+        "withdrawal",
+        "delegation"
+      ],
+      "packet": "docs/owner-approval/governor.md",
+      "dispatch_reference": null
+    },
+    "sim": {
+      "system": "MAX-SIM / Portal",
+      "role": "MAX-SIM service and Portal environment owners",
+      "interface": "SimBinding → SimAuthority.authorize → SimReceiptTrust.authentic",
+      "action": "simulated-lifecycle-only",
+      "dependencies": [
+        "governor",
+        "factory",
+        "portal"
+      ],
+      "evidence": [
+        "destination",
+        "issuer",
+        "custody",
+        "withdrawal",
+        "receipt"
+      ],
+      "packet": "docs/owner-approval/sim.md",
+      "dispatch_reference": null
+    },
+    "factory": {
+      "system": "Factory evidence custody",
+      "role": "Factory service owner and evidence custodian",
+      "interface": "FactoryInbox → LocalFactory.run → GateBSimVerifier.evaluate",
+      "action": "evidence-custody-only",
+      "dependencies": [
+        "beemax",
+        "icvs",
+        "portal",
+        "governor",
+        "sim"
+      ],
+      "evidence": [
+        "endpoint",
+        "storage",
+        "acceptance",
+        "recovery",
+        "retention"
+      ],
+      "packet": "docs/owner-approval/factory.md",
+      "dispatch_reference": null
+    }
+  }
+}
