@@ -21,6 +21,7 @@ from factory.delivery.contracts import Gate
 from factory.intelligence.contracts import TaskAssignment
 from factory.pipelines.contracts import PipelinePlan, PipelineStage
 from factory.quality.contracts import PermissionBoundary, RepairPolicy
+from factory.runtime.icv_inspection import Inspection
 from factory.runtime.readiness import (
     SCAFFOLDS, component_inventory, readiness_evidence, select_scaffold, tier_inventory,
 )
@@ -111,7 +112,7 @@ class LocalFactory:
 
     def run(
         self, objective: Objective, output_root: Path, *,
-        faulty_fixture: bool = False, job_id: JobId | None = None,
+        faulty_fixture: bool = False, job_id: JobId | None = None, inspection: Inspection | None = None,
     ) -> Path:
         """Execute the local graph; a provider run must name its preapproved job."""
         if self.provider is not None and job_id is None:
@@ -232,6 +233,10 @@ class LocalFactory:
             if ((source / "__main__.py").read_text(encoding="utf-8") != program.source
                     or (source / "about.txt").read_text(encoding="utf-8") != program.asset):
                 raise ProductDefect("source differs from approved synthetic scaffold")
+            if inspection is not None and not inspection.verify(
+                    job, objective.project.id, workspace, archive, verified_archive,
+                    self.provider, self.provider_id, record):
+                raise Blocked("ICV inspection unavailable or unverified")
             record("qualification", scope="synthetic local Python CLI only",
                    artifact_sha256=verified_archive)
 

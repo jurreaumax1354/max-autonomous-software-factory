@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import logging
 from pathlib import Path
 import re
 from threading import Lock
@@ -12,6 +13,7 @@ from typing import Callable, Protocol
 from factory.core.models import JobId, ProductionTier, Project, ProjectId
 from factory.quality.contracts import RepairPolicy
 from factory.runtime.authorization import AuthorizationProviderV1, AuthorizationRequest, check_provider
+from factory.runtime.icv_inspection import Inspection
 from factory.runtime.local import (
     Blocked, DELIVERY_SUPPORT, LocalFactory, Objective, check_package, digest,
 )
@@ -111,7 +113,9 @@ class FactoryInbox:
     """Process-local contract host. Workers are internal; the client cannot dispatch a handler."""
 
     def __init__(self, root: Path, resolver: GrantResolver,
-                 run_sim: Callable[[Path, str], tuple[GateBSimDecision, dict[str, str]]] | None = None):
+                 run_sim: Callable[[Path, str], tuple[GateBSimDecision, dict[str, str]]] | None = None,
+                 *, inspection: Inspection | None = None):
+        self.inspection = inspection
         self.root = root.resolve(strict=True)
         self.resolver = resolver
         self.run_sim = run_sim
@@ -144,25 +148,32 @@ class FactoryInbox:
                 "accepted_at": job.accepted_at, "completed_at": job.completed_at,
                 "submission_decision_id": job.decision_id, "gate_b_ext": "BLOCKED"}
 
+    def _reject(self, peer, operation, reference, reason):
+        logging.getLogger(__name__).warning("Factory rejected %s peer=%.128r reference=%.128r reason=%s",
+                                            operation, peer, reference, reason)
+        return _failure(reason)
+
     def submit(self, peer: str, payload: dict):
+        reference = payload.get("request_id") if type(payload) is dict else None
         try:
             r = Submission.parse(payload)
             grant, checked = self._authorize(r, peer, None, "submit")
             if grant is None:
-                return _failure("submission_not_authorized")
+                return self._reject(peer, "submit", reference, "submission_not_authorized")
             LocalFactory(None, RepairPolicy(0), provider=grant.provider, provider_id=grant.provider_id).plan(
                 r.objective())
         except (TypeError, ValueError, Blocked):
-            return _failure("invalid_submission")
+            return self._reject(peer, "submit", reference, "invalid_submission")
         keys = {(peer, kind, value) for kind, value in (
             ("request", r.request_id), ("correlation", r.correlation_id), ("idempotency", r.idempotency_key),
         )}
         with self.lock:
             existing = self.jobs.get(grant.job_id)
             if existing and existing.request == r:
+                logging.getLogger(__name__).info("Factory replay peer=%r job=%s", peer, existing.job_id)
                 return {**self._view(existing), "replayed": True}
             if existing or self.keys & keys or (self.root / grant.job_id).exists():
-                return _failure("submission_conflict")
+                return self._reject(peer, "submit", reference, "submission_conflict")
             job = JobRecord(r, grant.job_id, _now(), checked.decision_id)
             self.jobs[grant.job_id] = job
             self.keys.update(keys)
@@ -182,7 +193,7 @@ class FactoryInbox:
             grant, _ = self._authorize(r, r.bemax_id, job.job_id, "start")
             if grant:
                 factory = LocalFactory(None, RepairPolicy(0), provider=grant.provider, provider_id=grant.provider_id)
-                root = factory.run(r.objective(), self.root, job_id=job.job_id)
+                root = factory.run(r.objective(), self.root, job_id=job.job_id, inspection=self.inspection)
                 report = json.loads((root / "report.json").read_text())
                 report_digest = digest(root / "report.json")
                 audit_digest = report["audit_sha256"]
@@ -211,18 +222,18 @@ class FactoryInbox:
             job = self.jobs.get(job_id)
             if (job is None or job.request.bemax_id != peer
                     or job.request.correlation_id != correlation_id):
-                return _failure("job_unavailable")
+                return self._reject(peer, "read", job_id, "job_unavailable")
             view = self._view(job)
         _, decision = self._authorize(job.request, peer, job_id, "result" if result else "status")
         if decision is None:
-            return _failure("job_unavailable")
+            return self._reject(peer, "read", job_id, "job_unavailable")
         view["read_decision_id"] = decision.decision_id
         if view["state"] in {"accepted", "running"} or job.audit_sha256 is None:
             return view
         try:
             return {**view, **self._evidence(job, result)}
         except (KeyError, OSError, TypeError, ValueError):
-            return _failure("job_evidence_unavailable")
+            return self._reject(peer, "read", job_id, "job_evidence_unavailable")
 
     def _evidence(self, job, result):
         root = self.root / job.job_id
@@ -245,6 +256,9 @@ class FactoryInbox:
                                       "allowed": row["allowed"], "decision_id": row.get("decision_id"),
                                       "evidence_reference": row.get("evidence_reference")}
                                      for row in rows if row["event"] == "authorization"]}
+        inspections = [row for row in rows if row["event"].startswith("icv_")]
+        if result and inspections:
+            visible["icv_events"] = inspections
         if not result or job.state != "completed":
             return visible
 
