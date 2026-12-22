@@ -1,0 +1,95 @@
+"""Read-only U01 -> U02 planning. No scheduling or acceptance API."""
+
+import argparse
+from dataclasses import asdict
+import json
+from pathlib import Path
+
+from factory.core.models import JobId
+from factory.intelligence.contracts import Evidence
+from factory.quality.contracts import ExecutionRecord
+from factory.runtime.engines import detect
+from factory.runtime.product_intake import _digest, reconcile
+from factory.runtime import production_catalog as registry_api
+from factory.runtime.source_snapshot import inspect_with_contents
+from factory.runtime.toolchains import probe
+
+
+def _tasks(context, targets):
+    """Produce a topological order. Only explicit edges imply sequencing."""
+    tasks = []
+
+    def add(branch, stage, inputs, output):
+        task_id = f"{context}/{branch}/{stage}"
+        tasks.append({"id": task_id, "stage": stage, "target": branch, "depends_on": inputs,
+                      "workspace": f"{context}/{branch}", "output": output,
+                      "authorization": "fresh job, assignment, action and workspace check",
+                      "dispatchable": False})
+        return task_id
+
+    shared = add("shared", "validate-inputs", [], "immutable dependency inventory")
+    web_package = None
+    for target in sorted(targets):
+        inputs = [shared]
+        if target == "web+pwa":
+            inputs.append(web_package)
+        prepare = add(target, "prepare", inputs, "isolated configuration")
+        build = add(target, "build", [prepare], "candidate bytes")
+        package = add(target, "package", [build], targets[target]["output"])
+        if target == "web":
+            web_package = package
+        verify = add(target, "validate", [package], "independent QA evidence")
+        commit = add(target, "accept", [verify], "fresh authorized commit")
+        add(target, "manifest", [commit], "delivery manifest and Gate A evidence")
+    return tasks
+
+
+def discover(store: Path, product_id: str, checkpoint: str, source: Path):
+    record = reconcile(store, product_id, checkpoint)
+    plan = record["plan"]
+    intake = plan["intake"]
+    snapshot, files = inspect_with_contents(source)
+    if snapshot != intake["snapshot"]:
+        raise ValueError("source differs from pinned intake")
+    request = intake["request"]
+    engine = detect(snapshot, files, request.get("engine", []))
+    registry = registry_api.catalog()
+    host = probe()
+    branches = {target: registry_api.resolve(registry, engine, target, host) for target in request["targets"]}
+    body = {
+        "contract": "execution-plan/v1", "production_plan_sha256": record["plan_sha256"],
+        "checkpoint": checkpoint, "job": plan["job"], "product": request,
+        "source_sha256": intake["source_sha256"], "catalog_sha256": registry_api.PIN,
+        "engine": engine, "host": host, "destinations": branches,
+        "dependencies": snapshot["dependencies"], "manifests": snapshot["manifests"],
+        "limits": registry_api.LIMITS, "requires": plan["requires"], "criteria": plan["criteria"],
+        "blockers": plan["blockers"], "execution_authorized": False,
+        "recovery": "isolate failed branch and dependents; reconcile and reauthorize a new attempt",
+    }
+    body["tasks"] = _tasks(_digest(body), plan["destinations"])
+    digest = _digest(body)
+    job = JobId(plan["job"]["id"])
+    audit = ExecutionRecord(job, "discovery", "planned-only", (
+        Evidence(job, "intake-checkpoint", checkpoint), Evidence(job, "execution-plan-sha256", digest)))
+    return {"plan": body, "sha256": digest, "audit": asdict(audit)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("store", type=Path)
+    parser.add_argument("product")
+    parser.add_argument("checkpoint")
+    parser.add_argument("source", type=Path)
+    parser.add_argument("--expect", help="independently retained execution plan digest")
+    args = parser.parse_args()
+    try:
+        result = discover(args.store, args.product, args.checkpoint, args.source)
+        if args.expect is not None and args.expect != result["sha256"]:
+            parser.error("execution plan changed")
+    except (ValueError, KeyError, TypeError, OSError, RecursionError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, sort_keys=True, indent=2))
+
+
+if __name__ == "__main__":
+    main()

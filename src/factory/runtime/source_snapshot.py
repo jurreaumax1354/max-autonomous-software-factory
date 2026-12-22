@@ -23,11 +23,14 @@ SECONDS = 5
 LANGUAGES = {
     ".html": "HTML", ".css": "CSS", ".js": "JavaScript", ".mjs": "JavaScript",
     ".ts": "TypeScript", ".tsx": "TypeScript", ".jsx": "JavaScript",
+    ".kt": "Kotlin", ".java": "Java", ".swift": "Swift", ".m": "Objective-C",
+    ".gd": "GDScript", ".cs": "C#", ".cpp": "C++",
     ".py": "Python", ".dart": "Dart",
 }
 MEDIA = {".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff",
          ".jpeg": b"\xff\xd8\xff", ".ogg": b"OggS", ".woff2": b"wOF2"}
-TEXT = {".json", ".txt", ".md", ".yaml", ".yml", ".toml", ".lock", ".csv",
+TEXT = {".gradle", ".kts", ".properties", ".pbxproj", ".plist", ".podspec",
+        ".godot", ".uproject", ".tscn", ".xcconfig", ".json", ".txt", ".md", ".yaml", ".yml", ".toml", ".lock", ".csv",
         ".webmanifest", ".svg", ".xml", ".gitignore"}
 MANIFESTS = {"package.json", "package-lock.json", "pubspec.yaml", "pubspec.lock",
              "pyproject.toml", "requirements.txt"}
@@ -117,6 +120,11 @@ def _files(root, deadline):
 
 
 def inspect_source(root: Path):
+    return inspect_with_contents(root)[0]
+
+
+def inspect_with_contents(root: Path):
+    """Return inspected bytes for in-memory discovery without re-opening by name."""
     deadline = monotonic() + SECONDS
     files = {}
     seen = set()
@@ -151,7 +159,7 @@ def inspect_source(root: Path):
         raise ValueError("manifest nesting limit") from exc
     if monotonic() > deadline:
         raise ValueError("inspection timeout")
-    return result
+    return result, files
 
 def _npm(files, findings):
     package = strict_json(files["package.json"])
@@ -249,6 +257,12 @@ def _describe(files):
     else:
         build = None
         findings.append("missing supported build configuration")
+    if not entries:
+        # Additional source-only project roots. Keep pre-existing snapshots identical.
+        entries = sorted(n for n, data in files.items() if data.strip() and (
+            n in ("project.godot", "ProjectSettings/ProjectVersion.txt",
+                  "app/src/main/AndroidManifest.xml") or
+            n.endswith((".xcodeproj/project.pbxproj", ".uproject"))))
     if not entries:
         raise ValueError("unrecognized entry point")
     if "pubspec.lock" in files and "pubspec.yaml" not in files:
