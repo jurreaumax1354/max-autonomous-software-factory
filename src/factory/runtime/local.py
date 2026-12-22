@@ -12,12 +12,14 @@ from pathlib import Path
 from shutil import which
 from typing import Callable
 from uuid import uuid4
+from datetime import datetime, timezone
 
-from factory.core.models import JobId, ProductionTier, Project
+from factory.core.models import JobId, Project
 from factory.delivery.contracts import Gate
 from factory.intelligence.contracts import TaskAssignment
 from factory.pipelines.contracts import PipelinePlan, PipelineStage
 from factory.quality.contracts import PermissionBoundary, RepairPolicy
+from factory.runtime.readiness import SCAFFOLDS, select_scaffold, tier_inventory
 from factory.runtime.authorization import (
     AuthorizationProviderV1, AuthorizationRequest, check_provider,
 )
@@ -30,17 +32,8 @@ class Objective:
     target: str = "local-python"
 
 
-@dataclass(frozen=True)
-class Component:
-    version: str
-    tier: ProductionTier
-    target: str
-    maturity: str
+DELIVERY_FILES = ("converter.pyz", "source/__main__.py", "source/about.txt", "HANDOFF.txt")
 
-
-SCAFFOLDS = {
-    "unit-converter@1": Component("1", ProductionTier.MICRO, "local-python", "IMPLEMENTED"),
-}
 TASKS = {
     "initialize": (),
     "generate": ("initialize",),
@@ -105,8 +98,8 @@ class LocalFactory:
         self.repair = repair
 
     def plan(self, objective: Objective) -> PipelinePlan:
-        entry = SCAFFOLDS.get(objective.scaffold)
-        if entry is None or (entry.tier, entry.target) != (objective.project.tier, objective.target):
+        entry = select_scaffold(objective.scaffold, objective.project.tier, objective.target)
+        if entry is None:
             raise Blocked("no compatible registered executable scaffold")
         return PipelinePlan(entry.tier, tuple(PipelineStage(name, name) for name in TASKS))
 
@@ -128,6 +121,8 @@ class LocalFactory:
         gate_a = False
         resource = str(workspace)
         verified_archive: str | None = None
+        packaged_manifest: str | None = None
+        job_blocker: str | None = None
 
         def record(event: str, **fields) -> None:
             with evidence.open("a", encoding="utf-8") as stream:
@@ -218,32 +213,44 @@ class LocalFactory:
             record("qualification", scope="synthetic local Python CLI only",
                    artifact_sha256=verified_archive)
 
+        def manifest_context() -> dict[str, str]:
+            return {"job": job, "project": str(objective.project.id), "version": "1",
+                    "scaffold": objective.scaffold, "target": objective.target}
+
         def package() -> None:
+            nonlocal packaged_manifest
             (workspace / "HANDOFF.txt").write_text(
                 "Run: python3 converter.pyz 100\n"
                 "Source and original asset: source/\n"
                 "Review manifest.json and audit.jsonl before reuse.\n"
                 "Distribution: not evaluated externally; no deployment or publication.\n",
                 encoding="utf-8")
-            entries = {name: digest(workspace / name) for name in (
-                "converter.pyz", "source/__main__.py", "source/about.txt", "HANDOFF.txt")}
+            entries = {name: digest(workspace / name) for name in DELIVERY_FILES}
             if entries["converter.pyz"] != verified_archive or not check_package(workspace, entries):
                 raise ProductDefect("package integrity check failed")
-            (workspace / "manifest.json").write_text(json.dumps({
-                "job": job, "project": str(objective.project.id), "version": "1",
-                "scaffold": objective.scaffold, "target": objective.target,
-                "sha256": entries,
-            }, indent=2) + "\n", encoding="utf-8")
+            manifest = workspace / "manifest.json"
+            manifest.write_text(json.dumps({**manifest_context(), "sha256": entries},
+                                           indent=2) + "\n", encoding="utf-8")
+            packaged_manifest = digest(manifest)
 
         def complete() -> None:
             nonlocal gate_a
-            manifest = workspace / "manifest.json"
-            entries = json.loads(manifest.read_text(encoding="utf-8"))["sha256"]
-            if entries.get("converter.pyz") != verified_archive or not check_package(workspace, entries):
+            payload = (workspace / "manifest.json").read_bytes()
+            if hashlib.sha256(payload).hexdigest() != packaged_manifest:
+                raise ProductDefect("Gate A manifest changed after packaging")
+            document = json.loads(payload)
+            context = manifest_context()
+            if (not isinstance(document, dict) or set(document) != {*context, "sha256"}
+                    or any(document[key] != value for key, value in context.items())):
+                raise ProductDefect("Gate A manifest context mismatch")
+            entries = document["sha256"]
+            if (not isinstance(entries, dict) or set(entries) != set(DELIVERY_FILES)
+                    or entries.get("converter.pyz") != verified_archive
+                    or not check_package(workspace, entries)):
                 raise ProductDefect("Gate A manifest or artifact mismatch")
             record("gate", gate=Gate.PRODUCT_COMPLETE.value, approved=True,
                    scope="synthetic local Python CLI only", artifact_sha256=verified_archive,
-                   manifest_sha256=digest(manifest))
+                   manifest_sha256=packaged_manifest)
             gate_a = True
 
         handlers: dict[str, Callable[[], None]] = {
@@ -272,7 +279,10 @@ class LocalFactory:
                    dependencies=TASKS)
             if which("git", path=os.defpath) is None:
                 raise Blocked("local Git unavailable")
-            record("readiness", scope="local runtime prerequisites only")
+            component = SCAFFOLDS[objective.scaffold]
+            record("readiness", scope="local runtime prerequisites only", git_available=True,
+                   scaffold=objective.scaffold, version=component.version,
+                   declared_maturity=component.maturity.value)
             for stage in plan.stages:
                 name = stage.name
                 if any(states.get(dep) != "passed" for dep in TASKS[name]):
@@ -285,7 +295,14 @@ class LocalFactory:
                     try:
                         while name == "test" and repair_count < self.repair.max_attempts:
                             execute("repair", repair_source)
-                            execute("build", build)
+                            try:
+                                execute("build", build)
+                            except Blocked:
+                                states["build"] = "blocked"
+                                raise
+                            except (OSError, ValueError, SyntaxError, subprocess.SubprocessError):
+                                states["build"] = "failed"
+                                raise
                             try:
                                 execute("test", test)
                             except ProductDefect:
@@ -308,14 +325,33 @@ class LocalFactory:
                     continue
                 states[name] = "passed"
         except Blocked as exc:
-            record("job_blocked", reason=str(exc))
+            job_blocker = str(exc)
+            record("job_blocked", reason=job_blocker)
+        if not gate_a:
+            record("gate", gate=Gate.PRODUCT_COMPLETE.value, approved=False,
+                   reason="local product completion not established",
+                   completion_stage=states.get("complete", "not_run"))
         record("gate", gate=Gate.DISTRIBUTION_COMPLETE.value, approved=False,
                reason="no destination response or external distribution authorization")
+        audit_hash = digest(evidence)
+        (workspace / "implementation-control.json").write_text(json.dumps({
+            "job": job,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "scope": "local job evidence; no maturity promotion or operational readiness",
+            "requested_scaffold": objective.scaffold,
+            "catalog_by_tier": tier_inventory(),
+            "dependencies": TASKS,
+            "stage_outcomes": states,
+            "job_blocker": job_blocker,
+            "blocked_or_failed_stages": [name for name, outcome in states.items() if outcome != "passed"],
+            "audit_reference": {"path": "audit.jsonl", "sha256": audit_hash},
+            "replacement_policy": "explicit compatible version only; no automatic retry with another scaffold",
+        }, indent=2) + "\n", encoding="utf-8")
         (workspace / "report.json").write_text(json.dumps({
             "job": job, "scaffold": objective.scaffold, "tier": objective.project.tier.value,
             "states": states, "repairs": repair_count, "gate_a": gate_a,
             "gate_b": False, "local_delivery_ready": gate_a,
             "operational_authorization_verified": False,
-            "audit_sha256": digest(evidence),
+            "audit_sha256": audit_hash,
         }, indent=2) + "\n", encoding="utf-8")
         return workspace
