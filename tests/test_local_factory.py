@@ -81,7 +81,7 @@ class LocalFactoryTests(unittest.TestCase):
         self.assertEqual(report["states"]["test"], "blocked")
         self.assertEqual(report["repairs"], 0)
 
-    def test_unknown_scaffold_and_unsupported_tiers_stop_before_source_creation(self):
+    def test_unknown_scaffold_and_mismatched_tiers_stop_before_source_creation(self):
         spec = objective()
         variants = [replace(spec, scaffold="missing@1")]
         variants.extend(replace(spec, project=replace(spec.project, tier=tier))

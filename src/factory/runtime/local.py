@@ -10,6 +10,7 @@ import zipapp
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from shutil import which
+from tempfile import TemporaryDirectory
 from typing import Callable
 from uuid import uuid4
 from datetime import datetime, timezone
@@ -19,7 +20,10 @@ from factory.delivery.contracts import Gate
 from factory.intelligence.contracts import TaskAssignment
 from factory.pipelines.contracts import PipelinePlan, PipelineStage
 from factory.quality.contracts import PermissionBoundary, RepairPolicy
-from factory.runtime.readiness import SCAFFOLDS, select_scaffold, tier_inventory
+from factory.runtime.readiness import (
+    SCAFFOLDS, component_inventory, readiness_evidence, select_scaffold, tier_inventory,
+)
+from factory.runtime.scaffolds import PROGRAMS
 from factory.runtime.authorization import (
     AuthorizationProviderV1, AuthorizationRequest, check_provider,
 )
@@ -32,7 +36,7 @@ class Objective:
     target: str = "local-python"
 
 
-DELIVERY_FILES = ("converter.pyz", "source/__main__.py", "source/about.txt", "HANDOFF.txt")
+DELIVERY_SUPPORT = ("source/__main__.py", "source/about.txt", "HANDOFF.txt")
 
 TASKS = {
     "initialize": (),
@@ -46,15 +50,6 @@ TASKS = {
 }
 # These identities refer to trusted built-in handlers, not arbitrary plugins.
 PRINCIPALS = {action: "local-icv:" + action for action in (*TASKS, "repair")}
-GOOD_SOURCE = """import argparse
-
-parser = argparse.ArgumentParser(description="Synthetic Celsius to Fahrenheit converter")
-parser.add_argument("celsius", type=float)
-args = parser.parse_args()
-print(round(args.celsius * 9 / 5 + 32, 6))
-"""
-
-
 class Blocked(RuntimeError):
     """The requested capability or authorization is unavailable."""
 
@@ -99,7 +94,7 @@ class LocalFactory:
 
     def plan(self, objective: Objective) -> PipelinePlan:
         entry = select_scaffold(objective.scaffold, objective.project.tier, objective.target)
-        if entry is None:
+        if entry is None or objective.scaffold not in PROGRAMS:
             raise Blocked("no compatible registered executable scaffold")
         return PipelinePlan(entry.tier, tuple(PipelineStage(name, name) for name in TASKS))
 
@@ -157,26 +152,32 @@ class LocalFactory:
             if not allowed:
                 raise AuthorizationLost(action)
 
-        def command(args: list[str], *, cwd: Path) -> subprocess.CompletedProcess[str]:
+        def command(args: list[str], *, cwd: Path, checked: bool = True) -> subprocess.CompletedProcess[str]:
             result = subprocess.run(args, cwd=cwd, text=True, capture_output=True,
                                     timeout=15, env={"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1",
                                                      "GIT_CONFIG_GLOBAL": os.devnull})
             record("command", tool=Path(args[0]).name, code=result.returncode,
                    stdout=result.stdout, stderr=result.stderr)
-            result.check_returncode()
+            if checked:
+                result.check_returncode()
             return result
 
         source = workspace / "source"
-        archive = workspace / "converter.pyz"
+        program = PROGRAMS.get(objective.scaffold)
+        archive = workspace / program.archive if program else None
+        delivery_files = (program.archive, *DELIVERY_SUPPORT) if program else ()
 
         def initialize() -> None:
             source.mkdir()
             command(["git", "init", "--quiet", "--template="], cwd=source)
 
         def write_source(defect: bool = False) -> None:
-            payload = GOOD_SOURCE.replace("+ 32", "+ 31") if defect else GOOD_SOURCE
+            assert program is not None
+            payload = program.fault_source if defect else program.source
+            if payload is None:
+                raise Blocked("fault injection is unavailable for this scaffold")
             (source / "__main__.py").write_text(payload, encoding="utf-8")
-            (source / "about.txt").write_text("Original synthetic converter asset\n", encoding="utf-8")
+            (source / "about.txt").write_text(program.asset, encoding="utf-8")
 
         def repair_source() -> None:
             nonlocal repair_count
@@ -185,19 +186,25 @@ class LocalFactory:
             write_source()
 
         def build() -> None:
+            assert program is not None and archive is not None
             payload = (source / "__main__.py").read_text(encoding="utf-8")
-            if payload not in (GOOD_SOURCE, GOOD_SOURCE.replace("+ 32", "+ 31")):
+            if payload not in (program.source, program.fault_source):
                 raise Blocked("source does not match the trusted local scaffold")
             compile(payload, "__main__.py", "exec")
             zipapp.create_archive(source, archive, filter=lambda path: path.name in {"__main__.py", "about.txt"})
 
         def test() -> None:
             nonlocal verified_archive
+            assert program is not None and archive is not None
             before = digest(archive)
-            for input_, expected in [("0", "32.0"), ("100", "212.0"), ("-40", "-40.0")]:
-                shell_result = command([sys.executable, "-I", str(archive), input_], cwd=workspace)
-                if shell_result.stdout.strip() != expected:
-                    raise ProductDefect(f"{input_} Celsius: expected {expected}")
+            # Stateful vectors share one disposable directory per attempt; they
+            # never dirty source or accidentally inherit a previous attempt.
+            with TemporaryDirectory(prefix="acceptance-", dir=workspace) as scratch:
+                for case in program.cases:
+                    result = command([sys.executable, "-I", str(archive), *case.args],
+                                     cwd=Path(scratch), checked=False)
+                    if result.returncode != case.status or result.stdout.strip() != case.stdout:
+                        raise ProductDefect(f"unexpected product result for {case.args!r}")
             if digest(archive) != before:
                 raise ProductDefect("archive changed during verification")
             verified_archive = before
@@ -206,9 +213,11 @@ class LocalFactory:
             record("dependencies", external_python_packages=[], runtime="Python 3.11+ and Git")
 
         def qualify() -> None:
+            assert program is not None and archive is not None
             if verified_archive is None or digest(archive) != verified_archive:
                 raise ProductDefect("archive differs from tested build")
-            if (source / "__main__.py").read_text(encoding="utf-8") != GOOD_SOURCE:
+            if ((source / "__main__.py").read_text(encoding="utf-8") != program.source
+                    or (source / "about.txt").read_text(encoding="utf-8") != program.asset):
                 raise ProductDefect("source differs from approved synthetic scaffold")
             record("qualification", scope="synthetic local Python CLI only",
                    artifact_sha256=verified_archive)
@@ -219,14 +228,16 @@ class LocalFactory:
 
         def package() -> None:
             nonlocal packaged_manifest
+            assert program is not None
+            example = " ".join(program.cases[0].args)
             (workspace / "HANDOFF.txt").write_text(
-                "Run: python3 converter.pyz 100\n"
+                f"Run: python3 {program.archive} {example}\n"
                 "Source and original asset: source/\n"
                 "Review manifest.json and audit.jsonl before reuse.\n"
                 "Distribution: not evaluated externally; no deployment or publication.\n",
                 encoding="utf-8")
-            entries = {name: digest(workspace / name) for name in DELIVERY_FILES}
-            if entries["converter.pyz"] != verified_archive or not check_package(workspace, entries):
+            entries = {name: digest(workspace / name) for name in delivery_files}
+            if entries[program.archive] != verified_archive or not check_package(workspace, entries):
                 raise ProductDefect("package integrity check failed")
             manifest = workspace / "manifest.json"
             manifest.write_text(json.dumps({**manifest_context(), "sha256": entries},
@@ -235,6 +246,7 @@ class LocalFactory:
 
         def complete() -> None:
             nonlocal gate_a
+            assert program is not None
             payload = (workspace / "manifest.json").read_bytes()
             if hashlib.sha256(payload).hexdigest() != packaged_manifest:
                 raise ProductDefect("Gate A manifest changed after packaging")
@@ -244,8 +256,8 @@ class LocalFactory:
                     or any(document[key] != value for key, value in context.items())):
                 raise ProductDefect("Gate A manifest context mismatch")
             entries = document["sha256"]
-            if (not isinstance(entries, dict) or set(entries) != set(DELIVERY_FILES)
-                    or entries.get("converter.pyz") != verified_archive
+            if (not isinstance(entries, dict) or set(entries) != set(delivery_files)
+                    or entries.get(program.archive) != verified_archive
                     or not check_package(workspace, entries)):
                 raise ProductDefect("Gate A manifest or artifact mismatch")
             record("gate", gate=Gate.PRODUCT_COMPLETE.value, approved=True,
@@ -340,6 +352,10 @@ class LocalFactory:
             "scope": "local job evidence; no maturity promotion or operational readiness",
             "requested_scaffold": objective.scaffold,
             "catalog_by_tier": tier_inventory(),
+            "components": component_inventory(),
+            "qualification_evidence": readiness_evidence(
+                objective.scaffold, states, audit_hash, gate_a=gate_a,
+            ),
             "dependencies": TASKS,
             "stage_outcomes": states,
             "job_blocker": job_blocker,

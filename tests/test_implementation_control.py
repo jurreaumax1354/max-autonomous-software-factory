@@ -12,10 +12,13 @@ from tools.synthetic_factory import SyntheticPermission, objective
 
 class ImplementationControlTests(unittest.TestCase):
     def test_all_tiers_are_assessed_without_ghost_candidates(self):
-        result = tier_inventory()
-        self.assertEqual(set(result), {tier.value for tier in ProductionTier})
-        self.assertEqual(result.pop(ProductionTier.MICRO.value), ["unit-converter@1"])
-        self.assertFalse(any(result.values()))
+        self.assertEqual(tier_inventory(), {
+            ProductionTier.MICRO.value: ["unit-converter@1"],
+            ProductionTier.STANDARD.value: ["progress-log@1"],
+            ProductionTier.ADVANCED.value: ["motion-lab@1"],
+            ProductionTier.CONNECTED.value: ["loopback-relay@1"],
+            ProductionTier.ENTERPRISE_IMMERSIVE.value: ["pose-replay@1"],
+        })
 
     def test_replacement_requires_explicit_compatible_version(self):
         micro = ProductionTier.MICRO
