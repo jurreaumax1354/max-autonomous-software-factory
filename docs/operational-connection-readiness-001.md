@@ -54,7 +54,15 @@ At handoff all six are REQUEST_PREPARED: no delivery records, submissions, revie
 
 <!-- /coderabbit-ai-generated:v1 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f722a4817fe81b1b6b9b758128c3f55eca6d0084926836a04d859a075eec9c73 -->
+
 ### Authority
+
+[Governor verification and operator checks](governor-authority-verification-001.md) — **PARTIAL**. Offline SQL tests verify Portal product/session enforcement. The Python job decision binding and result-acceptance fence remain unverified. Keep activation blocked pending owner evidence.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 1. Portal `apps/worker/src/routes/staff-auth.ts` staffAuthApi issues staff sessions. `apps/worker/src/access.ts` staffIdentity accepts configured opaque credentials or verified bearer JWTs; `apps/worker/src/staff-jwt.ts` verifyStaffJwt checks session state. A session ID is a reference, not a credential. Production project start requires the requesting Governor's live session. The BEEMAX service identity must not inherit the human Governor session.
 2. `apps/worker/src/routes/projects.ts` projectsApi handles POST /api/projects/{id}/start and /factory-handoff with idempotency checks. The latter targets Portal ProductFactoryActor, not Python. `apps/worker/src/operations.ts` and the handoff use `apps/worker/src/factory-authority.ts` factoryGrant. The product origin and optional decision markers in security_audit bind actor and staff_sessions. factoryAuthorized checks configured Governor and current expiry/revocation. factoryFence guards writes in `apps/worker/src/execution.ts` and `apps/worker/src/factory.ts`. Do not use the unbound fixture exception as an operational connector.

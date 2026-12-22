@@ -95,6 +95,38 @@ class ProviderBoundaryTests(unittest.TestCase):
                 self.assertEqual(report["states"]["initialize"], "blocked")
                 self.assertTrue(any(row.get("reason") == reason and not row["allowed"] for row in rows))
 
+    def test_product_approval_and_incomplete_grants_are_not_job_decisions(self):
+        for result in (True, None, {"factory_authorized": True}):
+            with self.subTest(result=result):
+                directory, rows, report = self.run_boundary(ScriptedConnector(lambda _: result))
+                self.assertFalse((directory / "source").exists())
+                self.assertFalse(report["gate_a"])
+                self.assertTrue(any(row.get("reason") == "invalid_provider_evidence"
+                                    and not row["allowed"] for row in rows))
+
+    def test_job_project_and_principal_must_match_before_initialization(self):
+        for field in ("job_id", "project_id", "principal"):
+            with self.subTest(field=field):
+                def substitute(decision):
+                    request = replace(decision.request, **{field: "other"})
+                    return replace(decision, request=request)
+
+                directory, rows, report = self.run_boundary(ScriptedConnector(substitute))
+                self.assertFalse((directory / "source").exists())
+                self.assertEqual(report["states"]["initialize"], "blocked")
+                self.assertTrue(any(row.get("reason") == "scope_mismatch"
+                                    and not row["allowed"] for row in rows))
+
+    def test_connector_deadline_failure_is_not_permission(self):
+        def timeout(_):
+            raise TimeoutError("synthetic decision deadline")
+
+        directory, rows, report = self.run_boundary(ScriptedConnector(timeout))
+        self.assertFalse((directory / "source").exists())
+        self.assertFalse(report["gate_a"])
+        self.assertTrue(any(row.get("reason") == "provider_unavailable"
+                            and not row["allowed"] for row in rows))
+
     def test_unavailable_connector_fails_closed_without_fixture_fallback(self):
         def unavailable(_):
             raise OSError("fixture connector unavailable")
