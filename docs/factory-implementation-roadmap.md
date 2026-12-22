@@ -4,7 +4,19 @@
 
 <!-- coderabbit-ai-generated-section:v1:ad8ffb6fcb4429b0c786d160200d132524546d935cbfa0aa97394e9c56a21083 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:a0108fd6c2842121696d8ab78b244db1184d6f456b59db4f868dcf598af3d0e0 -->
+
 # Factory implementation roadmap
+
+MAX-FACTORY-AUTH-REFINEMENT-001 proposes a
+[Factory-wide authorization lifecycle](architecture/authorization-architecture.md)
+and [companion context](architecture/kernel-contracts.md). Validate the full
+directive and unresolved authority decisions before implementation; the seven
+qualification/completion contracts remain independent. No gate is activated.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 MAX-FACTORY-AUTH-INTEGRATION-001 adds a proposed
 [authorization architecture](architecture/authorization-architecture.md) and

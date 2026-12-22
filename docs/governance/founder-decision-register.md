@@ -38,10 +38,21 @@ position, not proof of operational enforcement or Founder acceptance of every
 detail. See [source register](governing-source-register.md) for limits and
 [reconciliation report](discovery-reconciliation-report.md) for next steps.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:5ee158f2a9d215c435ebd84cbcfffcd53b7d995f69a92173266be8d9e567e113 -->
+
 MAX-FACTORY-AUTH-INTEGRATION-001 adds an
 [authorization design](../architecture/authorization-architecture.md); it does
-not resolve the four pending decisions or grant authorization. Confirming
-transition details against the full cited directive, and resolving the
-Factory-wide AUTH-0 context and validity policy, remain open design questions.
+not resolve the four pending decisions or grant authorization. The refinement
+request specifies lifecycle states and calls for a Factory-wide context; the
+transition table and companion contract remain proposed pending the complete
+MAX-FACTORY-AUTH-001 source. Founder or delegated authority must resolve
+approver/revoker delegation, conditions for an authorization without an expiry,
+resource-unit windows and ceilings, evidence/retention requirements, and the
+versioning path for the Factory-wide context. No values or authorities are
+selected here.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->

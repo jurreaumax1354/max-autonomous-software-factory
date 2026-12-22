@@ -8,27 +8,99 @@ proposed, pending reconciliation with the full MAX-FACTORY-AUTH-001 v1.0 if
 one is supplied. No authorization service, enforcement, audit store or
 external integration is operational.
 
-## Decisions and proposed transitions
+<!-- coderabbit-ai-generated:v1 -->
 
-The starting contract's decision values are `authorized`, `denied`,
-`blocked` and `revision_required`. Each is a recorded decision for one
-gate and scope. An unissued record, expiry and revocation are separate effective
-conditions, not invented members of that decision enum. Absence of an effective
-grant never means authorized.
+<!-- coderabbit-ai-generated-section:v1:8283cfb13386d7016eed02b117365277c16aac367505dab7612db1415b67ace0 -->
 
-| Prior effective condition | Permitted next decision or condition | Required basis |
+## Authorization lifecycle and decisions
+
+The Founder request specifies the lifecycle states below; this transition table
+is a proposed reconciliation pending the full MAX-FACTORY-AUTH-001 directive.
+Lifecycle state is separate from the existing `AuthorizationDecision` values
+`authorized`, `denied`, `blocked` and `revision_required`. A blocked
+approval remains PENDING_APPROVAL; a blocked active grant is SUSPENDED. An
+approval decision recorded as `authorized` moves the record to AUTHORIZED;
+it is not an active executable permission. Only the separate activation checks
+move it to ACTIVE.
+
+Each transition records authorization ID and version, prior/new state, actor
+or triggering clock, timestamp, reason, scope, decision/evidence references and
+outcome in append-only audit history. Authority means an identity with the
+specific approved authority; the Founder has not appointed roles or delegated
+revocation power in this package. Unspecified transitions are not permitted in
+this proposed model.
+
+| Transition | Trigger and required authority | Audit and enforcement consequence |
 | --- | --- | --- |
-| Unissued | authorized, denied, blocked or revision_required | A verified authorized decision maker evaluates gate evidence and scope; incomplete evidence cannot yield an effective grant. |
-| blocked or revision_required | Any decision after a new evaluation | The responsible reviewer records the resolved blocker or revision and supporting evidence; no automatic pass. |
-| denied | Any decision after a new authorized review | A new recorded review is required; an executor cannot override a denial. |
-| authorized | A later authorized, denied, blocked or revision_required decision | A permitted decision maker issues a new auditable decision; changes do not silently broaden scope. |
-| authorized | expired or revoked effective condition | Time or an authorized revocation makes the grant ineffective; preserve the original decision and record the event. |
-| expired or revoked | Any decision after a new authorized review | A fresh grant with valid evidence is required for protected work to resume. |
+| PROPOSED → PENDING_APPROVAL | A permitted requester submits a complete scoped proposal for review. | Record submission and evidence IDs; execution remains denied. |
+| PENDING_APPROVAL → AUTHORIZED | An authorized approver records an `authorized` decision after evidence and scope review. | Record decision and issuer; still no executable permission. |
+| PENDING_APPROVAL → DENIED | An authorized approver records `denied`. | Record reason and decision; deny execution; terminal for this record. |
+| PENDING_APPROVAL → REVISION_REQUIRED | An authorized approver requests changes. | Record requested revision; deny execution. |
+| REVISION_REQUIRED → PROPOSED | A permitted requester revises the proposal. | Record changed version and linkage; no execution. Resubmission requires review. |
+| AUTHORIZED → ACTIVE | An authorized activation mechanism verifies effective time, unexpired/unrevoked grant, matching scope, evidence, prerequisites and executor identity. | Record activation and checks; only scoped actions may proceed. |
+| AUTHORIZED or ACTIVE → SUSPENDED | An authorized controller detects missing prerequisites, security failure, exhausted limit, unclear scope, or another approved suspension condition. | Record reason and affected scope; deny affected actions and isolate running work. |
+| SUSPENDED → ACTIVE | Authorized controller verifies the suspension resolved, the same approval is still valid, and all activation checks pass. | Record revalidation and resume only the same scope; material changes require a new proposal and review. |
+| Any nonterminal state → REVOKED | A verified principal with applicable revocation authority revokes it. | Record actor, reason and timestamp; immediately deny affected operations and stop or isolate running tasks. |
+| Any nonterminal state → EXPIRED | Effective expiry is reached, or an explicitly approved validity condition expires. | Record expiry trigger/time; immediately deny affected operations and stop or isolate running tasks. |
 
-This is a proposed transition model, not a claim that an unavailable directive
-specifies these transitions. No ordinary in-scope task creates a new Founder
-approval requirement. Denial, ambiguity, unavailable policy, missing evidence
-or failed checks prevent the affected action.
+DENIED, REVOKED and EXPIRED are terminal for that record. A later request uses
+a new linked proposal and decision, not silent reactivation. PROPOSED,
+PENDING_APPROVAL and REVISION_REQUIRED never confer permission. If a review
+returns `blocked`, record the decision and reason while remaining pending;
+if revalidation of an active grant fails, suspend it. Ordinary work inside an
+ACTIVE scope does not require repeated Founder approval. A material change to
+scope, authority or limits needs an authorized review; no executor may
+self-expand its grant.
+
+## Effective time, expiry and revocation
+
+Represent effective and expiry instants in UTC and evaluate a grant only when
+`effectiveAt <= now < expiresAt`, when an expiry exists. A missing expiry is
+not evidence of perpetual permission: an explicitly approved validity rule
+must resolve it, otherwise block. Verify the revoker's scoped authority and
+record revocation reason and timestamp. Expiry and revocation take effect
+immediately in the authorization view, invalidating affected caches, leases
+and subsequent task/action checks. Running tasks must stop or isolate safely;
+independent tasks may continue only when their own authorization and
+dependencies remain valid. Previously completed external effects cannot be
+assumed reversible.
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:9279f80d974dbb776f16dd6b1d892a47e8d1e9c1b9028bac85206434142bd609 -->
+
+Maintain immutable historical decisions, evidence and events. If audit storage
+is unavailable, deny new protected actions; revocation, expiry and emergency
+containment must still fail closed immediately. Record to a separate durable
+channel when available and reconcile it when audit storage recovers. If no
+durable channel is available, keep affected work blocked and treat traceability
+as unresolved until the event can be recorded and reviewed; do not claim that
+an unrecorded event has been durably preserved.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+## Restrictive resource enforcement
+
+Unspecified or ambiguous resource permission is denied; no local example
+authorizes a real allocation. AUTH-1 and AUTH-2 manufacturing permission does
+not grant AUTH-3 spending, credentials or external changes. Apply the scope,
+tier, time, actor and dependency checks before tasks and protected actions.
+
+| Resource | Required scope and boundary |
+| --- | --- |
+| Monetary spending | Explicit AUTH-3 permission, approved ceiling and tracked cumulative commitments; a zero example permits no spending. Reserve and account for concurrent spend atomically in the future implementation. |
+| Compute and build capacity | Explicit permitted environments, units, quotas, time window and concurrency; stop affected work when a limit is exceeded. External capacity requires applicable AUTH-3. |
+| Storage | Explicit locations, access mode, quota and retention; external services require applicable AUTH-3. |
+| External services and APIs | Specific service, targets, actions and limits under AUTH-3; no activation or external schema/database changes without explicit scope. |
+| Credentials and signing resources | Specific identities and actions under AUTH-3, with limited secret access and no secret values in authorization or audit records. |
+| Cloud and production infrastructure | Specific resources and actions under AUTH-3; production deployment also requires AUTH-4 for its target and operation. |
+
+No cost, compute, storage or waiver value is selected here. The four reserved
+Founder decisions remain pending. Platform policies and completion evidence
+are not replaced by resource permission.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Persistent records and enforcement boundary
 
@@ -63,7 +135,35 @@ implementation; they are not delivered here. Expiry, revocation and changed
 scope invalidate affected work but do not stop independent still-authorized
 tasks.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:bcb327a59a516179e397109a7bd25017c45a82ca68fff2448fd010f32aba627f -->
+
+## Task checks and separation from completion
+
+Before each task, BEMAX's proposed enforcement boundary authenticates the
+executor, identifies each scoped ICV, and checks ACTIVE applicable gates,
+Factory/project/job and repository ownership, tier, target, allowed and
+prohibited actions, resource limits, dependencies, expiry and revocation.
+Record the check and outcome; block or isolate a task if it fails. Recheck
+before protected actions and while long-running tasks execute. A blocked task
+must not cause independent work to stop when that work's own scope,
+authorization and dependencies remain valid.
+
+The logical sequence for manufacturing is demonstrated AUTH-0 readiness,
+scoped AUTH-1 approval and AUTH-2 activation, each with its own applicable
+activation checks. AUTH-3 is separately required before applicable external
+resource, credential or spending actions; AUTH-4 is separately required before
+specified distribution, deployment or publication. Neither follows
+automatically from manufacturing authorization or a completion gate. Gate A
+evaluates product-complete evidence; Gate B evaluates destination-specific
+distribution-complete evidence. AUTH-4 may be considered independently, but
+applicable completion prerequisites and actual destination outcomes remain
+separate requirements. Upload alone does not prove publication.
+
 ## Integration across the Factory
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | Boundary | Proposed authorization integration |
 | --- | --- |

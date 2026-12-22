@@ -26,13 +26,21 @@ decision; authorization is not proof of completion or external acceptance.
 | AUTH-3 | Authorize specified external resources, credentials and financial commitments. It is not inferred from manufacturing authorization. |
 | AUTH-4 | Authorize specified distribution, deployment or publication actions. It is not inferred from manufacturing authorization or Gate A. |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:227e8d3d58d829c825892ed62437218308ba1fc7dc428d45b58933e87ea2685d -->
+
 Manufacturing requires demonstrated AUTH-0 readiness and valid, applicable
-AUTH-1 and AUTH-2 decisions. For an action involving external resources,
-credentials or financial commitments, AUTH-3 is additionally required as
-applicable. A distribution, deployment or publication action needs AUTH-4
-for that exact action and target, and AUTH-3 too when it uses a protected
-resource or makes a financial commitment. Other applicable checks and
-completion criteria still apply; neither grant infers the other gate's grant.
+AUTH-1 and AUTH-2 decisions. An approved decision must also be activated after
+the applicable checks before it grants executable permission. For an action
+involving external resources, credentials or financial commitments, AUTH-3 is
+additionally required as applicable. A distribution, deployment or publication
+action needs AUTH-4 for that exact action and target, and AUTH-3 too when it
+uses a protected resource or makes a financial commitment. Other applicable
+checks and completion criteria still apply; neither grant infers the other
+gate's grant.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 
@@ -106,9 +114,17 @@ conditions pass.
 
 <!-- coderabbit-ai-generated-section:v1:715874a5042528fbf97b1fbb612b4fcef5cf7325d15fec6476e36922a3f8ace1 -->
 
-See the proposed [authorization architecture](../architecture/authorization-architecture.md)
-and [Kernel contracts](../architecture/kernel-contracts.md). These documents
-do not activate production or decide the reserved Founder policies.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d0a5ba0279cedde09120cb6bfd623d971f663a388764dd05dfddd80275396fdf -->
+
+The proposed [authorization lifecycle and resource boundaries](../architecture/authorization-architecture.md)
+distinguish approval from activation and specify Factory-wide context, expiry,
+revocation and isolation. The [Kernel contract](../architecture/kernel-contracts.md)
+keeps the original decision interface while documenting a proposed companion
+context. Neither document activates a gate or decides reserved Founder policies.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 
 <!-- /coderabbit-ai-generated:v1 -->

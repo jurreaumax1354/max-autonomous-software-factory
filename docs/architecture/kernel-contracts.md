@@ -49,7 +49,76 @@ export interface ManufacturingAuthorization {
 
 <!-- coderabbit-ai-generated-section:v1:85f8e0d30e3c375b9602afb087d0212f19311b8ae464c67aecfbe0ab6bc98b95 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:dfa32b249422c4b5cf60604ab8abc2719d6d99e0dcb6d30ae6dcc8a2221c2f93 -->
+
+## Refined Factory-wide authorization context
+
+This companion model is proposed documentation, not an implemented API or
+schema and not a replacement for the Founder-supplied starting interface above.
+It identifies fields required for a future compatible version:
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:61fe2946032329427c5e44fba3c88bdc57d17ecdf038918c36beee333a2627dc -->
+
+```text
+AuthorizationContext = {
+  authorizationId: Identifier, authorizationVersion: Version,
+  gate: AuthorizationGate, lifecycleState: LifecycleState,
+  decision?: AuthorizationDecision, factoryId: Identifier,
+  scopeKind: factory | project | job, projectId?: Identifier,
+  manufacturingJobId?: Identifier, productOwnerId?: PrincipalId,
+  authorizingPrincipalId?: PrincipalId, bemaxExecutorId?: PrincipalId,
+  icvIdentityIds: PrincipalId[],
+  repositories: {repositoryId: Identifier, ownerId: PrincipalId}[],
+  tiers: Tier[], platforms: PlatformId[], targets: TargetId[],
+  permittedActions: ActionId[], prohibitedActions: ActionId[],
+  resourceLimits: {
+    maxSpendUSD?: MonetaryLimit, compute?: ResourceLimit,
+    buildCapacity?: ResourceLimit, storage?: ResourceLimit,
+    externalServices?: ResourceLimit, credentials?: ResourceLimit,
+    signing?: ResourceLimit, cloud?: ResourceLimit, production?: ResourceLimit
+  },
+  dependencyAuthorizationIds: Identifier[], evidenceReferences: EvidenceRef[],
+  effectiveAt?: UTCInstant, expiresAt?: UTCInstant,
+  revokedBy?: PrincipalId, revocationReason?: Text, revokedAt?: UTCInstant,
+  priorVersionId?: Identifier, auditEventReferences: AuditRef[]
+}
+```
+
+The symbolic types require definition in Kernel design; `ResourceLimit`
+must capture units, scope and window. A decision and authorizing principal are
+required when a decision is issued; `effectiveAt` is required for activation.
+The original `jobId` maps to `manufacturingJobId`, `authorizedBy` maps to
+the decision's `authorizingPrincipalId`, and original scope values require a
+documented compatibility mapping. No conversion or storage is implemented.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+`factoryId` identifies the Factory; project/job and product owner are
+required when applicable, including the AUTH-1 product context. Factory-wide
+AUTH-0 must be representable without a fabricated project or job. The original
+contract requires `projectId`; a future version or compatible companion is
+needed before Factory-wide enforcement. Optional fields are not wildcard
+grants: absent or ambiguous required context blocks affected actions.
+
+Each repository is bound to verified ownership. Executor and ICV identity
+permissions are explicit and never inferred from role names. Prohibited actions
+and explicit denies take precedence. Each resource limit must include applicable
+units, scope and time window as appropriate; absence is restrictive, not
+unlimited. Dependency IDs must identify current prerequisite authorizations,
+and evidence references must resolve to verifiable records without secrets.
+The four Founder decisions remain pending. No limit, owner or waiver is chosen.
+
+The [authorization lifecycle](authorization-architecture.md) defines the
+proposed transition and enforcement model. The original `AuthorizationDecision`
+enum remains an approval-decision vocabulary; lifecycle activation is separate.
+
 ## Recommended enforcement interfaces
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 These are conceptual interfaces for later design, not added external APIs:
 
