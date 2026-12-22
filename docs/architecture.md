@@ -27,11 +27,21 @@ are static typing aids; callers must validate untrusted inputs before use.
 
 ## Lifecycle and gates
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fdcb4925af1be35640acf6a63c663d4a5c10a85d1e1e41c319a8e3f9fc5a5882 -->
+
 Lifecycle states are vocabulary only: legal transitions, persistence, retries
 and recovery are not implemented. Gate A is `PRODUCT_COMPLETE`; Gate B is
 `DISTRIBUTION_COMPLETE`. A product may be complete without distribution being
 complete. A gate decision records its own evidence; this foundation does not
 evaluate gates or authorize distribution.
+
+The five proposed manufacturing authorization gates are a separate control
+system, described in the [authorization architecture](architecture/authorization-architecture.md).
+Neither authorization nor completion implies the other.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Safety and configuration boundaries
 

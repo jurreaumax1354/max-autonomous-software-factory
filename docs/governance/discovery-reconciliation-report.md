@@ -44,7 +44,32 @@ No interface alone supplies security, qualification or compliance. The four
 reserved decisions must remain configurable and unresolved; no implicit owner,
 interval, threshold or waiver authority may be chosen.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:a3b296bcc9873e5b22fc3115245c0c69c1be8d4783dccd3aee0f2b26e5f17d7f -->
+
+## Authorization integration handoff
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:688839adf32faefc5189c8e8f22c4b1f731b3e6a03d2cb351058d9b643c4fab5 -->
+
+MAX-FACTORY-AUTH-INTEGRATION-001 adds the proposed
+[authorization architecture](../architecture/authorization-architecture.md)
+and [Kernel contracts](../architecture/kernel-contracts.md) to this handoff.
+The seven qualification/completion contracts above remain mandatory and
+independent. MAX-FACTORY-DISC-CLOSE-002 passed its local checks in commit
+`7c842fc7de5d43c27365daf4884c54d0bd78c5aa`; MAX review and acceptance remain
+pending. Authorization design acceptance and MAX review are also required
+before Kernel implementation; neither this report nor the policy grants
+production authority. The [Portal Runner status](manufacturing-authorization-policy.md)
+remains unauthorized.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 ## Prior audit findings — historical
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

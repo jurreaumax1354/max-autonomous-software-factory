@@ -1,6 +1,20 @@
 <!-- coderabbit-ai-generated:v1 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ad8ffb6fcb4429b0c786d160200d132524546d935cbfa0aa97394e9c56a21083 -->
+
 # Factory implementation roadmap
+
+MAX-FACTORY-AUTH-INTEGRATION-001 adds a proposed
+[authorization architecture](architecture/authorization-architecture.md) and
+[Kernel contracts](architecture/kernel-contracts.md) to the next Kernel design
+handoff. After MAX review and acceptance, implement and test AUTH-0–AUTH-4
+enforcement alongside the seven qualification/completion contracts. Test scope,
+revocation, expiration, no inferred AUTH-3/AUTH-4, independent task isolation
+and traceable protected-action records. This is not production authorization.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 

@@ -27,9 +27,21 @@ below was found in the available committed history.
 | Qualification thresholds | [Platform matrix](../standards/platform-qualification-matrix.md) lists tier areas; [human gameplay](../standards/human-gameplay-qualification.md) says thresholds and sample sizes require approved policy; [technical decisions](../technical-decisions.md) leaves thresholds and evidence open. | Categories and requirement for evidence are recorded; numeric thresholds and acceptance authority not found. | Founder approve applicable thresholds, evidence quality, coverage, and accountable evaluators by product/platform. |
 | Exception and waiver authority | [Technical decisions](../technical-decisions.md) leaves warning, override and exception approval open; [MAX-STANDARDS architecture](../standards/max-standards-architecture.md) says internal overrides cannot waive platform policy. | Proposed safety boundary and unresolved decision; no specific waiver authority or process established. | Founder decide whether internal exceptions are allowed, approval roles, scope, evidence, expiry and audit; external platform decisions remain with the platform. |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:5362c39ae3e8458492539f717c258f7d2665c528dfe3099b7f7f33f29982ec94 -->
+
 Revision 2 explicitly requires a missing blocking requirement to prevent Gate A;
 that directive is not evidence of a numerical threshold or an authorized waiver.
 The documented interim approach to unresolved or stale evidence is a design
 position, not proof of operational enforcement or Founder acceptance of every
 detail. See [source register](governing-source-register.md) for limits and
 [reconciliation report](discovery-reconciliation-report.md) for next steps.
+
+MAX-FACTORY-AUTH-INTEGRATION-001 adds an
+[authorization design](../architecture/authorization-architecture.md); it does
+not resolve the four pending decisions or grant authorization. Confirming
+transition details against the full cited directive, and resolving the
+Factory-wide AUTH-0 context and validity policy, remain open design questions.
+
+<!-- /coderabbit-ai-generated:v1 -->
