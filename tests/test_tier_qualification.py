@@ -27,7 +27,7 @@ class TierQualificationTests(unittest.TestCase):
 
         def build(key):
             component = SCAFFOLDS[key]
-            root = cls.root / component.tier.value
+            root = cls.root / key
             root.mkdir()
             project = Project(ProjectId("qualification-fixture"), key, component.tier)
             job = LocalFactory(SyntheticPermission(root), RepairPolicy(0)).run(

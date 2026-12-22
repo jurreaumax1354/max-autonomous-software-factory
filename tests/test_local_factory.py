@@ -94,7 +94,7 @@ class LocalFactoryTests(unittest.TestCase):
                 self.assertTrue(any(r["event"] == "job_blocked" for r in rows))
 
     def test_build_failure_is_audited_and_isolated(self):
-        with patch("factory.runtime.local.zipapp.create_archive", side_effect=OSError("injected build failure")):
+        with patch("factory.runtime.local.build_archive", side_effect=OSError("injected build failure")):
             _, report, rows = self.run_job()
         self.assertEqual(report["states"]["build"], "failed")
         self.assertEqual(report["states"]["inventory"], "passed")

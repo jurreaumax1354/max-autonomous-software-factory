@@ -52,6 +52,21 @@ SCAFFOLDS = MappingProxyType({
         "1", ProductionTier.ENTERPRISE_IMMERSIVE, "local-python", Maturity.IMPLEMENTED,
         _LOCAL_DEPENDENCIES,
     ),
+    "queue-planner@1": Component(
+        "1", ProductionTier.MICRO, "local-python", Maturity.IMPLEMENTED, _LOCAL_DEPENDENCIES,
+    ),
+    "progress-quest@1": Component(
+        "1", ProductionTier.STANDARD, "local-python", Maturity.IMPLEMENTED, _LOCAL_DEPENDENCIES,
+    ),
+    "scene-sim@1": Component(
+        "1", ProductionTier.ADVANCED, "local-python", Maturity.IMPLEMENTED, _LOCAL_DEPENDENCIES,
+    ),
+    "session-sync@1": Component(
+        "1", ProductionTier.CONNECTED, "local-python", Maturity.IMPLEMENTED, _LOCAL_DEPENDENCIES,
+    ),
+    "immersive-replay@1": Component(
+        "1", ProductionTier.ENTERPRISE_IMMERSIVE, "local-python", Maturity.IMPLEMENTED, _LOCAL_DEPENDENCIES,
+    ),
 })
 _EXECUTABLE = frozenset({Maturity.IMPLEMENTED, Maturity.TESTED,
                          Maturity.QUALIFIED, Maturity.OPERATIONAL})

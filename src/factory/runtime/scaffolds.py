@@ -3,6 +3,12 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from factory.runtime.tier_micro import build_program as micro_program
+from factory.runtime.tier_standard import build_program as standard_program
+from factory.runtime.tier_advanced import build_program as advanced_program
+from factory.runtime.tier_connected import build_program as connected_program
+from factory.runtime.tier_immersive import build_program as immersive_program
+
 
 @dataclass(frozen=True)
 class Case:
@@ -29,6 +35,11 @@ print(round(args.celsius * 9 / 5 + 32, 6))
 """
 
 PROGRAMS = MappingProxyType({
+    "queue-planner@1": micro_program(Scaffold, Case),
+    "progress-quest@1": standard_program(Scaffold, Case),
+    "scene-sim@1": advanced_program(Scaffold, Case),
+    "session-sync@1": connected_program(Scaffold, Case),
+    "immersive-replay@1": immersive_program(Scaffold, Case),
     "unit-converter@1": Scaffold(
         "converter.pyz", _CONVERTER, "Original synthetic converter asset\n",
         (Case(("0",), "32.0"), Case(("100",), "212.0"), Case(("-40",), "-40.0")),

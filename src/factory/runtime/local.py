@@ -6,7 +6,8 @@ import os
 import re
 import subprocess
 import sys
-import zipapp
+from time import perf_counter_ns
+from zipfile import ZIP_STORED, ZipFile, ZipInfo
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from shutil import which
@@ -64,6 +65,16 @@ class AuthorizationLost(Blocked):
 
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def build_archive(source: Path, archive: Path) -> None:
+    """Build a Python zip application without host timestamps or permissions."""
+    with ZipFile(archive, "w") as package:
+        for name in ("__main__.py", "about.txt"):
+            entry = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            entry.create_system = 3  # POSIX metadata, even on other hosts.
+            entry.external_attr = 0o100644 << 16
+            package.writestr(entry, (source / name).read_bytes(), compress_type=ZIP_STORED)
 
 
 def check_package(workspace: Path, entries: dict[str, str]) -> bool:
@@ -153,11 +164,13 @@ class LocalFactory:
                 raise AuthorizationLost(action)
 
         def command(args: list[str], *, cwd: Path, checked: bool = True) -> subprocess.CompletedProcess[str]:
+            started = perf_counter_ns()
             result = subprocess.run(args, cwd=cwd, text=True, capture_output=True,
                                     timeout=15, env={"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1",
                                                      "GIT_CONFIG_GLOBAL": os.devnull})
             record("command", tool=Path(args[0]).name, code=result.returncode,
-                   stdout=result.stdout, stderr=result.stderr)
+                   stdout=result.stdout, stderr=result.stderr,
+                   elapsed_ns=perf_counter_ns() - started)
             if checked:
                 result.check_returncode()
             return result
@@ -191,7 +204,7 @@ class LocalFactory:
             if payload not in (program.source, program.fault_source):
                 raise Blocked("source does not match the trusted local scaffold")
             compile(payload, "__main__.py", "exec")
-            zipapp.create_archive(source, archive, filter=lambda path: path.name in {"__main__.py", "about.txt"})
+            build_archive(source, archive)
 
         def test() -> None:
             nonlocal verified_archive
