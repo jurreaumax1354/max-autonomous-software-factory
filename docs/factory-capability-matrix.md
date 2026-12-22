@@ -2,6 +2,10 @@
 
 # Factory capability matrix
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:78e3551a2d89bb41acc2d47fcc1299839da9d7d6bfb46f596f6d249785929a2c -->
+
 Status is assessed against base commit
 `472df2eaa3c0f049c9d386d4e0ade44c4abe73b8` plus this documentation.
 IMPLEMENTED means the stated limited behavior is implemented, not the whole
@@ -10,6 +14,14 @@ DOCUMENTED_ONLY means design exists here with no implementation. MISSING means
 neither an implementation nor sufficient design exists. BLOCKED means necessary
 source, access or evidence is unavailable. REQUIRES_FOUNDER_DECISION means the
 design needs an authorized policy choice before implementation.
+
+The reconciliation row below records the earlier audit's historical status.
+The Founder now designates five governing references and directs closure of
+that issue subject to checks; standalone-document status remains unverified.
+See the [current report](governance/discovery-reconciliation-report.md).
+Other capability and policy statuses are not changed by that direction.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 

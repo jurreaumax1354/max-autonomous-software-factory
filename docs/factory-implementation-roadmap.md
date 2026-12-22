@@ -2,8 +2,21 @@
 
 # Factory implementation roadmap
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:13e2c733cee8379b53a0efbd6b2e2011641137a8468097fdf1a1606c2b5176b4 -->
+
 This sequence is a proposed handoff for MAX-FACTORY-KERNEL-001 after founder
 acceptance; no Kernel implementation or publication occurs in this package.
+
+Order 0 below preserves the earlier source investigation as historical. The
+Founder now classifies the five items as governing references and directs
+closure of the reconciliation issue subject to checks; separate standalone
+documents remain unverified. The four reserved policy decisions remain pending.
+See the [current report](governance/discovery-reconciliation-report.md).
+The Kernel may provide configurable interfaces without choosing those policies.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | Order | Deliverable and dependency | Verification before progressing |
 | --- | --- | --- |

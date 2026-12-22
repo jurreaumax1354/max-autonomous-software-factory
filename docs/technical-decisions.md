@@ -2,7 +2,20 @@
 
 # Technical decisions and open questions
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ee0ad052de46673c66e1c109ef9924996d021b02657871d3dcd3957bc10811fa -->
+
+The source-document prerequisite in the Founder-decision table is a
+historical audit finding. MAX-FACTORY-DISC-CLOSE-002 classifies the five items
+as governing references and directs closure of the reconciliation issue subject
+to checks, while standalone-document status remains unverified. The four
+reserved policy decisions remain pending. See the
+[current reconciliation](governance/discovery-reconciliation-report.md).
+
 ## Decisions from Revision 2
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 1. One Factory composes five tiers; MAX-STANDARDS is shared, MAX-QA evaluates,
    and gates enforce decisions. See [architecture](standards/max-standards-architecture.md).

@@ -8,7 +8,35 @@ evidence, not a declaration that a source is approved. The current Founder
 request asks for verification; it does not itself establish the existence of
 five separate documents.
 
-## Counts and interpretation
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:b55bb5d77f15ec4d533e3f3ff011860aeb8490e3db13f48c71fa41ed04d67cfc -->
+
+## Current Founder classification — MAX-FACTORY-DISC-CLOSE-002
+
+The Founder designates the following five items as **governing architectural
+references**. Their classification as references is confirmed by this work
+package; whether any exists as a separate standalone document remains
+unverified. The prior audit found zero matching standalone documents in the
+inspected checkout and available history; it did not prove global absence.
+
+1. Unified Multi-Tier Production Architecture.
+2. Tier-1 Industrial Workflow.
+3. MAX-FACTORY-REPOSITORY-001.
+4. MAX-FACTORY-STANDARDS-001.
+5. Cross-Platform Architecture & Standards Audit.
+
+The 16 supporting documents in the inventory below remain traceable, along
+with the three governance reports created by audit commit
+`1628abedafb165285a0606bcdcb8d453a377c68d`. The historical assessment below
+uses “authority unverified” only for an independently existing standalone
+document, not for the Founder's classification of the references. Its earlier
+request for Founder clarification on classification is superseded by this
+instruction; document identity and full contents remain unverified.
+
+## Counts and interpretation — prior audit snapshot
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - **Five source labels referenced; zero of those five verified as distinct
   standalone governing documents in the current checkout or available
@@ -26,7 +54,13 @@ five separate documents.
   Founder messages and the proposed repository designs are available; they do
   not reconstruct the originals.
 
-## Five candidate positions
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d779d5149929db8f028a0c476aff5906aebb3c0ebbd9d896205b275d64ebc195 -->
+
+## Five candidate positions — prior audit snapshot
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 All five rows have status `REFERENCED_NOT_SUPPLIED` in this checkout and
 `REQUIRES_FOUNDER_CLARIFICATION` for existence, identity, scope and authority.

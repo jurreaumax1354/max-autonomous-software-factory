@@ -1,6 +1,19 @@
 <!-- coderabbit-ai-generated:v1 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8f610757506c65dd5fc0764539ac4708574feb1238d87c30f6b4427e5985e69f -->
+
 # Architecture reconciliation
+
+**Current interpretation:** MAX-FACTORY-DISC-CLOSE-002 designates the five
+items as governing architectural references and directs closure of the
+reconciliation issue subject to checks. Their standalone-document status and
+full texts remain unverified. The earlier blocked status below is retained as
+the historical baseline assessment, not the current closure condition. See the
+[current reconciliation](governance/discovery-reconciliation-report.md).
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Baseline: local commit `472df2eaa3c0f049c9d386d4e0ade44c4abe73b8`.
 This is a design and gap assessment, not a claim that the Factory operates or

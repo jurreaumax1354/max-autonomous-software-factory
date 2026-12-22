@@ -2,11 +2,23 @@
 
 # Founder decision register
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d96acc1419347173b9b2997727f54261252ba7958981d36f3bce03a9d3f6235c -->
+
 This is an evidence inventory, not an authorization or a policy decision.
+Under MAX-FACTORY-DISC-CLOSE-002 the following four decisions remain explicitly
+**PENDING**: MAX-STANDARDS ownership, standards review intervals, qualification
+thresholds, and exception and waiver authority. The Kernel may provide
+configuration interfaces for later decisions; it must not silently select
+policy values or authority.
+
 The Founder-issued Revision 2 and 2.1 requests contain directives; the
 repository also contains designs produced in response. No independent
 acceptance record for the proposed designs or the four specific decisions
 below was found in the available committed history.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | Decision | Existing documented position and evidence | Approval status | Decision remaining |
 | --- | --- | --- | --- |
