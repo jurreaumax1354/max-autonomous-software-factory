@@ -48,7 +48,26 @@ Use the [intake contract and reconciliation runbook](owner-evidence-intake-001.m
 
 At handoff all six are REQUEST_PREPARED: no delivery records, submissions, reviews or rejections. Verified 0/6. No operational clearance. The empty register reconciled on restart. Test-only transitions never enter this register. The operational provider, grants and private connections remain subject to the owner prerequisites below.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:38e1143e10b9e306fbbd0b46536297c1d373427a772eafef0e7e02dc68607a10 -->
+
+## Bridge v1 evidence addendum
+
+[Governor-to-Factory bridge v1](governor-factory-authorization-bridge-001.md) passed offline synthetic checks only. **0/6 verified; no dispatch; operational translation BLOCKED.** These requirements extend the existing rows, not the approval scope.
+
+| Owner key | Required evidence for the same job and environment |
+|---|---|
+| governor | Approved provider binding, issuer appointment and delegation, exact AUTH-1/2 scope and current withdrawal source. Supply independently pinned redacted allow/deny/withdrawal traces including the result fence. |
+| beemax | Private authenticated caller, Factory audience, request fingerprint, challenge integrity, retry and replay records. |
+| icvs | Active eligible identity, supported task, workflow/step assignment, expiry, withdrawal and attributable result. |
+| portal | Isolated executor namespace, enforceable ceilings, stop timing, teardown and recovery witness. |
+| sim | Independent MAX-SIM issuer and destination trust, rotation, receipt custody and invalidation, separate from manufacturing. |
+| factory | Durable audit and artifact linkage, independent checkpoint custody, atomic acceptance fence and restart reconciliation. |
+
 ## Source-to-connection map
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
