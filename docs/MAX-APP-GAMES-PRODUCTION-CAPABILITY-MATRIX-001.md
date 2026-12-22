@@ -8,16 +8,20 @@ MAX-APP-GAMES-UNIFIED-PIPELINE-001 · [Inventory](MAX-APP-GAMES-REPOSITORY-CAPAB
 
 Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: L = [local runtime](../src/factory/runtime/local.py); C = [catalog](../src/factory/runtime/readiness.py); Q = [qualification design](standards/max-standards-architecture.md); A = [atomic tests](../tests/test_atomic_acceptance.py); D = [destination tests](../tests/test_destination_verification.py); P paths use the inventory. Proposed work package IDs refer to the roadmap.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e8f8efac40acb792b5678161d1baa5638b924e70bd73d88c834a841ddb2b2fa4 -->
+
 | # | Capability | Verdict · maturity | Evidence, missing proof and accountable work |
 |---|---|---|---|
-| 01 | Intake | PARTIAL · implemented | L Objective, Submission.parse accept bounded synthetic data. Factory U01 validate completed imports. |
-| 02 | Source import or generation | PARTIAL · locally tested | L write_source and build use registered source and approved cache only. U01 resolve product roots, dependency closure and provenance. |
-| 03 | Product identity and initialization | PARTIAL · locally tested | L initializes temporary Git; no authenticated catalog link. Umbrella/Factory U01 pin ownership and IDs. |
-| 04 | Requirements and configuration | PARTIAL · implemented | F:config/factory.json and fixed acceptance vectors. U01 version operator choices, policies and budgets. |
+| 01 | Intake | PASS · locally tested U01 | [Directory and ZIP imports](MAX-APP-GAMES-INTAKE-PLAN-001.md) produce planning records only. L Objective and Submission remain separate. |
+| 02 | Source import or generation | PARTIAL · locally tested | [Snapshot inspection](../src/factory/runtime/source_snapshot.py) inventories sources and direct npm declarations; full engine and dependency resolution due U02. L still uses registered sources. |
+| 03 | Product identity and initialization | PARTIAL · locally tested | [U01](../src/factory/runtime/product_intake.py) pins operator-declared IDs, origin and rights reference. Independent Umbrella verification outstanding. |
+| 04 | Requirements and configuration | PARTIAL · locally tested | U01 hashes configuration and records undeclared requirements. U02 must resolve profiles and verify actual limits. |
 | 05 | Architecture and technology selection | PARTIAL · implemented | C select_scaffold checks exact tier/target. U02 add reviewed engine probes and unsupported combinations. |
 | 06 | Assets and resources | PARTIAL · locally tested | L checks about.txt and source; U02 inventory fonts, media, rights and transformations. |
 | 07 | Runtime and engine integration | PARTIAL · locally tested | Python CLI engines; separate Flutter and Vite source. U03 integrate one real recipe; no generic runtime assumption. |
-| 08 | Platform selection/configuration | NOT IMPLEMENTED · designed | No frozen destination set in singular Objective. U01/U02 validate explicit selections. |
+| 08 | Platform selection/configuration | PARTIAL · locally tested | [Intake tests](../tests/test_product_intake.py) cover immutable selections and distinct PWA requirements. Adapter probes due U02. |
 | 09 | Shared orchestration | PASS · cross-process tested for synthetic jobs | FactoryInbox.run_next and [five-tier tests](../tests/test_five_tier_production.py). Multi-target dependency scheduling remains U02. |
 | 10 | Platform-specific compilation | PARTIAL · implemented outside Factory | P:scripts/validate-selene.sh and Marketplace Web build; native project scaffolds only. U03–U05 isolate workers. |
 | 11 | Build verification | PARTIAL · locally tested | L checks source, build and execution; U03–U05 independent artifact inspection on target hosts. |
@@ -33,5 +37,7 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 | 21 | Export and delivery | PARTIAL · implemented | L HANDOFF.txt and single manifest. U07 aggregate only accepted outputs and include failure ledger. |
 | 22 | Gate A | PARTIAL · locally tested | A validates one local product. U07 require all selected mandatory outputs and applicable human evidence. |
 | 23 | Authorized Gate B | PARTIAL · cross-process SIM | [Chain tests](../tests/test_full_chain.py) separate simulation permission. External account and outcome **NOT VERIFIED**. U08 separate authority. |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 No target platform has earned platform-qualified, operational or externally published status from this evidence. No destination build was attempted in this audit, so missing tools are blockers, not failed builds.

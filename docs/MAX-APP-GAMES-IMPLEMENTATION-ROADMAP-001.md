@@ -6,15 +6,25 @@ MAX-APP-GAMES-UNIFIED-PIPELINE-001 · [Inventory](MAX-APP-GAMES-REPOSITORY-CAPAB
 
 ## Critical path for MAX AUTONOMOUS APP & GAMES FACTORY
 
-**Decision:** continue the independent repository. Preserve the local acceptance path. Do not commission a replacement Factory, customer ecosystem or authority. The blueprint is executable in bounded increments; archival reconciliation remains PARTIAL. All IDs below are proposed planning references, not issued approvals.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c2a7d3dc0e72a448bea1f2c2f9a8ba509335e4d668911c489438c3d8713906f3 -->
+
+**Decision:** Continue the independent repository with U02 recipe and adapter discovery. U01 is available for local planning. Subsequent package IDs remain proposals, not execution approvals. Preserve local acceptance and keep archival reconciliation PARTIAL.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Dependency graph
 
 U01 → U02 → parallel U03, U04 and U05 → U06 evidence closure → U07 consolidated export. Start U06 policy and lab planning with U02. PWA follows Web and joins U07 only when selected. U08 depends on U07, is outside the product-export success test and requires separate authorization. Desktop never blocks this sequence.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:2e6860b5cae15efc0b3d4559e6bf00179502c729bb4fbbded85707c928ded1e4 -->
+
 | Priority / package | Responsible system and dependency | Exit evidence before advancing |
 |---|---|---|
-| P0 · U01 MAX-APP-GAMES-INTAKE-PLAN-001 | Factory + Umbrella and input owner. Check AF archive and existing importer availability before coding. Use a permitted local source fixture. | Read-only tree, rights record, lock and asset inventory, identity map, deterministic production-plan/v1 and destination choices. Reject traversal, missing rights, unsupported inputs and changed locks. No builds or signing. |
+| P0 · U01 MAX-APP-GAMES-INTAKE-PLAN-001 | [Implemented and locally tested](MAX-APP-GAMES-INTAKE-PLAN-001.md) for bounded exports. Identity and rights remain operator assertions. | Directory/ZIP inventory, lock checks, plan fingerprints and audit reconciliation. No build or signing. Require independent rights review and dependency closure before execution. |
 | P0 · U02 recipe and adapter discovery | Factory + MAX-BRIDGE owner. Resolve shared registry authority before sync. Extend existing catalog locally; pin supported engine recipes and profile versions. | Typed adapter probes, isolated task graph, no publish verb, unsupported-host diagnostics, authorization and failure isolation tests. Review target-specific acceptance compatibility before any release output. |
 | P1 · U03 Web and optional PWA | Web adapter and product team; locked SDK, browser lab | Reuse product tests and Web build script, verify whole output and route behavior; independent worker/install/update evidence or explicit profile block. |
 | P1 · U04 Android pair | Android adapter owners; JDK, SDK, Gradle, signing and devices | Shared inputs but separate Play AAB and Direct APK, inspected identity, signature and upgrade checks; cross-format substitution fails. |
@@ -22,6 +32,8 @@ U01 → U02 → parallel U03, U04 and U05 → U06 evidence closure → U07 conso
 | P1 · U06 destination qualification | MAX-STANDARDS, QA, rights and product owners; each built candidate | Pin policies with effective dates, asset and privacy declarations, measured compatibility, human tests, threshold decisions and independent reports; stale profiles block acceptance. |
 | P1 · U07 aggregate delivery | Factory custody and QA; all required U06 rows | Run the linked acceptance test in two clean roots. Verify exact authorized per-target acceptance, manifest digests, missing-output controls and aggregate result. Repeat with a distinct micro-app before claiming generality. |
 | Later · U08 distribution | Destination owners and Governor; separate AUTH-4 | Authorized outcome correlation and recovery per destination. Never reuse simulated publication as real evidence. |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Parallel blockers and sequencing
 
