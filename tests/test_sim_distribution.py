@@ -95,6 +95,8 @@ class GateBSimIntegrationTests(unittest.TestCase):
         for field, value, reason in (
             ("observed_at", "2022-01-01T00:00:00Z", "stale_receipt"),
             ("issuer", "unknown", "receipt_binding_mismatch"),
+            ("scope", {**json.loads(body)["scope"], "destination": "max-sim:foreign"},
+             "receipt_binding_mismatch"),
             ("environment", "REAL_DESTINATION", "receipt_binding_mismatch"),
             ("manifest_sha256", "0"*64, "receipt_binding_mismatch"),
         ):

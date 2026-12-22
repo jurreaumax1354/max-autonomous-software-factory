@@ -1,6 +1,7 @@
 """Execute the built-in synthetic product without external connectors."""
 
 import hashlib
+from io import BytesIO
 import json
 import os
 import re
@@ -39,6 +40,15 @@ class Objective:
 
 
 DELIVERY_SUPPORT = ("source/__main__.py", "source/about.txt", "HANDOFF.txt")
+
+# Accepted five-tier-production-001 fixture bytes, independent of cache contents.
+FIXTURE_DIGESTS = {
+    "queue-planner@1": "4a8bcec125eb8097f6de481bf35a39f4267444ab41e47e251a216099a67332d7",
+    "progress-quest@1": "c7fbf9ea385a66648e914dfb7ca93f7d642964d76f66b90e7162f331311a5641",
+    "scene-sim@1": "56dfda499692ab75e0378cfc9c7ee63fe110de54233a44fc7f74a11bc2b1a4cb",
+    "session-sync@1": "e63e0425a3002990d1762687cfdf3586f039aefc916c0306ff7c3db0285e3977",
+    "immersive-replay@1": "30f942b7552bea0f260e566c7f81ede093e80482123ce51ad428a9a8836b1fc8",
+}
 
 TASKS = {
     "initialize": (),
@@ -112,6 +122,7 @@ class LocalFactory:
 
     def run(
         self, objective: Objective, output_root: Path, *,
+        cached_archive: bytes | None = None,
         faulty_fixture: bool = False, job_id: JobId | None = None, inspection: Inspection | None = None,
     ) -> Path:
         """Execute the local graph; a provider run must name its preapproved job."""
@@ -205,7 +216,20 @@ class LocalFactory:
             if payload not in (program.source, program.fault_source):
                 raise Blocked("source does not match the trusted local scaffold")
             compile(payload, "__main__.py", "exec")
-            build_archive(source, archive)
+            if cached_archive is None or repair_count:
+                build_archive(source, archive)
+            else:
+                # Cache hits still require build permission, exact source and fresh tests.
+                if hashlib.sha256(cached_archive).hexdigest() != FIXTURE_DIGESTS.get(objective.scaffold):
+                    raise Blocked("unknown fixture digest")
+
+                with ZipFile(BytesIO(cached_archive)) as package:
+                    if (package.namelist() != ["__main__.py", "about.txt"]
+                            or any(package.read(name) != (source / name).read_bytes()
+                                   for name in package.namelist())):
+                        raise Blocked("cached archive does not match scaffold")
+                archive.write_bytes(cached_archive)
+                record("archive_reused", artifact_sha256=digest(archive))
 
         def test() -> None:
             nonlocal verified_archive

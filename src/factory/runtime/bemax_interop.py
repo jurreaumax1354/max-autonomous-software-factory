@@ -1,6 +1,6 @@
 """Local v1 Factory inbox and governed readback for BEEMAX tool calls."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
@@ -114,7 +114,8 @@ class FactoryInbox:
 
     def __init__(self, root: Path, resolver: GrantResolver,
                  run_sim: Callable[[Path, str], tuple[GateBSimDecision, dict[str, str]]] | None = None,
-                 *, inspection: Inspection | None = None):
+                 *, inspection: Inspection | None = None, cached_archive: bytes | None = None):
+        self.cached_archive = cached_archive
         self.inspection = inspection
         self.root = root.resolve(strict=True)
         self.resolver = resolver
@@ -193,24 +194,35 @@ class FactoryInbox:
             grant, _ = self._authorize(r, r.bemax_id, job.job_id, "start")
             if grant:
                 factory = LocalFactory(None, RepairPolicy(0), provider=grant.provider, provider_id=grant.provider_id)
-                root = factory.run(r.objective(), self.root, job_id=job.job_id, inspection=self.inspection)
+                root = factory.run(r.objective(), self.root, job_id=job.job_id,
+                                   inspection=self.inspection, cached_archive=self.cached_archive)
                 report = json.loads((root / "report.json").read_text())
                 report_digest = digest(root / "report.json")
                 audit_digest = report["audit_sha256"]
                 state = ("completed" if report["gate_a"] else
                          "failed" if "failed" in report["states"].values() else "blocked")
                 reason = None if state == "completed" else "local_pipeline_incomplete"
-                # SIM evidence is optional, explicitly authorized, and never opens EXT.
-                if state == "completed" and self.run_sim and self._authorize(
-                        r, r.bemax_id, job.job_id, "simulate")[0]:
+                simulation = None
+                if state == "completed" and self.run_sim:
+                    _, simulation = self._authorize(r, r.bemax_id, job.job_id, "simulate")
+                    sim = {"result": SimResult.BLOCKED.value, "environment": "SIMULATED",
+                           "reason": "simulation_not_authorized", "references": {}}
+                if simulation:
+                    # Reconcile Gate A against disk after authorization, before SIM ingestion.
+                    self._evidence(replace(job, state=state, audit_sha256=audit_digest,
+                                           report_sha256=report_digest), True)
+                    sim.update(decision_id=simulation.decision_id,
+                               evidence_reference=simulation.evidence_reference,
+                               reason="simulation_evidence_unavailable")
                     try:
                         verdict, refs = self.run_sim(root, PROGRAMS[r.scaffold].archive)
                         if (verdict.environment == "SIMULATED" and isinstance(verdict.result, SimResult)
-                                and (verdict.result is not SimResult.PASSED or check_package(root, refs))):
-                            sim = {"result": verdict.result.value, "environment": verdict.environment,
-                                   "status": verdict.status, "references": refs}
+                                and (verdict.result is not SimResult.PASSED or
+                                     (verdict.status == "published" and refs and check_package(root, refs)))):
+                            sim.update(result=verdict.result.value, status=verdict.status,
+                                       reason=verdict.reason, references=refs)
                     except Exception:
-                        sim = None
+                        sim["reason"] = "simulation_unavailable"
         except Exception:
             state, reason = "failed", "execution_unavailable"
         with self.lock:
@@ -278,7 +290,7 @@ class FactoryInbox:
                 or gates[0]["manifest_sha256"] != manifest_digest or gates[0]["artifact_sha256"] != entries[archive]):
             raise ValueError("unverified delivery")
         sim = job.sim
-        if sim and not check_package(root, sim["references"]):
+        if sim and sim["references"] and not check_package(root, sim["references"]):
             raise ValueError("simulation evidence changed")
         return {**visible, "manifest": {"path": "manifest.json", "sha256": manifest_digest},
                 "artifact": {"path": archive, "sha256": entries[archive]},
