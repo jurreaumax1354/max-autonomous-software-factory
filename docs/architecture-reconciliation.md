@@ -43,7 +43,19 @@ gameplay checks → evidence and Gate A → destination preparation and authoriz
 submission → actual destination outcomes and Gate B. The full Tier-1 industrial
 workflow remains unverified until its source is provided.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:068494bd2b43e1a7416bcab2ce847a523fb656da67f7b7d72bbd5bc22ebdffc0 -->
+
+Revision 2.1 adds [standards provenance](standards/standards-provenance.md),
+[qualification execution](standards/qualification-lifecycle.md),
+[human gameplay evidence](standards/human-gameplay-qualification.md) and
+[release evidence integrity](standards/release-evidence-integrity.md). These
+refinements preserve the original scope; they remain design only.
+
 The platform snapshots in the [qualification matrix](standards/platform-qualification-matrix.md)
 are research evidence as of their check date, not permanent executable rules.
 Existing Python APIs and schemas are unchanged. The future architecture must
 bridge their limited fields through an approved compatibility decision.
+
+<!-- /coderabbit-ai-generated:v1 -->

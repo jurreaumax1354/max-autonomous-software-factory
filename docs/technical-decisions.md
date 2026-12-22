@@ -19,7 +19,29 @@
 6. Conceptual types in the new documents are proposed internal design only;
    existing Python contracts and external APIs are unchanged.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:30aed01c685e08d464a43713795404d86154a12d41a93b952e83eff2aa85ff5e -->
+
+## Revision 2.1 refinements
+
+- [Standards provenance](standards/standards-provenance.md) requires a source,
+  applicability, freshness and verification status for every requirement.
+- [Qualification lifecycle](standards/qualification-lifecycle.md) is the
+  authoritative proposed Kernel requirement interface and state transition
+  design; policy status and execution status are distinct.
+- [Human gameplay qualification](standards/human-gameplay-qualification.md)
+  defines human evidence and audience/tier applicability.
+- [Release evidence integrity](standards/release-evidence-integrity.md)
+  defines four independent qualification records, exact gate evidence,
+  release scope, invalidation and traceability. Prior passes are not inherited.
+
+These are proposed design decisions; operational thresholds, identities,
+retention and enforcement remain unimplemented and require approval.
+
 ## Founder or accountable-owner decisions needed
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 | Question | Why it matters | Status |
 | --- | --- | --- |

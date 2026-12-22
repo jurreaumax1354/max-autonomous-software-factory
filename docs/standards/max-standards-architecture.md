@@ -32,41 +32,35 @@ initiates a new evaluation when a later snapshot or policy requires it.
 
 ## Conceptual typed model
 
-The following is a design vocabulary, not executable code, a new external API,
-or a claim that existing Python types already implement it.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8c67e268ed6edd7c0a3ae9a56fefb754840116f1639dd8da4690c312cab9de56 -->
+
+The following profile is design vocabulary, not executable code or a new
+external API. Its requirements use the single proposed
+[QualificationRequirement contract and execution lifecycle](qualification-lifecycle.md).
+The [provenance rules](standards-provenance.md) and
+[release evidence rules](release-evidence-integrity.md) add required details;
+none is implemented by existing Python types.
 
 ```text
-enum Severity = BLOCKING | WARNING
 enum PolicyStatus = DRAFT | ACTIVE | SUPERSEDED | WITHDRAWN | EXPIRED | UNKNOWN
 PlatformQualificationProfile = {
   platform: PlatformIdentifier,
   profileVersion: Version,
   effectiveDate: Date,
   sourceReferences: NonEmptyList<SourceReference>,
-  requirements: List<Requirement>,
+  requirements: List<QualificationRequirement>,
   policyStatus: PolicyStatus,
   expiresAt: Optional<DateTime>,
   lastVerifiedAt: Optional<DateTime>,
   nextReviewAt: Optional<DateTime>
 }
-Requirement = {
-  requirementId: StableIdentifier,
-  description: Text,
-  severity: Severity,
-  applicabilityConditions: PredicateSpecification,
-  verificationMethod: MethodSpecification,
-  requiredEvidence: List<EvidenceSpecification>,
-  authoritativeSource: SourceReference,
-  sourceVersionOrPublicationDate: VersionOrDateOrUnknown,
-  effectiveDate: DateOrUnknown,
-  lastVerificationDate: DateOrUnknown,
-  policyStatus: PolicyStatus,
-  expiresAt: Optional<DateTime>,
-  nextReviewAt: Optional<DateTime>
-}
 SourceReference = { url: HTTPS_URL, sourceVersionOrPublicationDate: VersionOrDateOrUnknown,
   effectiveDate: DateOrUnknown, retrievedAt: DateTime, snapshotDigest: DigestOrUnknown }
 ```
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Each requirement must carry its own source and verification information, even
 when it inherits a source from the enclosing profile. Identifiers and versions

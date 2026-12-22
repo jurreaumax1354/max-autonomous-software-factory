@@ -16,7 +16,19 @@ acceptance; no Kernel implementation or publication occurs in this package.
 | 6 | Implement Gate A, delivery manifest and Gate B per destination, consuming immutable evaluation snapshots. | Negative and positive gate tests, authorization boundaries, package integrity and actual destination result handling. |
 | 7 | Add approved platform adapters, recurring source monitoring and CI only when access, test fixtures and permissions are available. | Sandbox/provider-specific verification, change review and owner approval before activation; no inferred store acceptance. |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:a54d304adca05619bd7776ddd6b9f495c52eb4def5ead1cb7b93fbb58e3dadf1 -->
+
+The proposed [qualification lifecycle](standards/qualification-lifecycle.md),
+[provenance](standards/standards-provenance.md),
+[human evidence](standards/human-gameplay-qualification.md), and
+[release evidence](standards/release-evidence-integrity.md) refine milestones
+2–6. They remain documentation until the Kernel work is authorized.
+
 Every milestone needs explicit contracts, independent tests and traceable
 records. Platform or legal thresholds without approved, current evidence stay
 unresolved and block affected decisions. See the
 [capability matrix](factory-capability-matrix.md) for current status.
+
+<!-- /coderabbit-ai-generated:v1 -->

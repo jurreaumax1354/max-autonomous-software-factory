@@ -29,12 +29,17 @@ participants' roles/coverage, observations, accessibility needs and review
 outcomes. Protect personal information in accordance with approved retention and
 consent policy.
 
-Human playtesting evidence is required where applicable; for a game, lack of
-applicable human playtesting evidence blocks its gameplay assessment until an
-authorized reviewer determines and records applicability. Automated tests
-can measure or detect failures but cannot independently establish enjoyment,
-fairness or overall player satisfaction. A test suite is not a substitute for
-human evidence.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:05b93aec4e0b65d3893fa7944ccd9efa2909b2cf46c78bb4e0e1554e8f71ef12 -->
+
+[Human gameplay qualification](human-gameplay-qualification.md) defines the
+authoritative record, distinct evidence categories and applicability by tier
+and audience. Games intended for human players require human playtesting
+evidence before Gate A. Automated tests cannot independently establish
+enjoyment, fairness, overall usability or player satisfaction.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Evidence and decisions
 
