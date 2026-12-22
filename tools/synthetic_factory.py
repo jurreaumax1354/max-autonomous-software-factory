@@ -2,11 +2,12 @@
 
 import argparse
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from factory.core.models import ProductionTier, Project, ProjectId
 from factory.quality.contracts import RepairPolicy
+from factory.runtime.acceptance import LocalFence
 from factory.runtime.local import LocalFactory, Objective
 
 
@@ -16,6 +17,7 @@ class SyntheticPermission:
 
     root: Path
     denied: frozenset[str] = frozenset()
+    acceptance_fence: LocalFence = field(default_factory=LocalFence, init=False, compare=False)
     actions = frozenset({"initialize", "generate", "build", "test", "inventory",
                          "qualify", "package", "complete", "repair"})
 

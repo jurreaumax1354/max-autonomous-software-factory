@@ -57,6 +57,22 @@ class SyntheticBridge:
         self.issued = datetime.now(timezone.utc)
         self.expiry = self.issued + timedelta(minutes=2)
 
+    @property
+    def acceptance_fence(self):
+        return self.source.acceptance_fence
+
+    def acceptance_scope(self, decision_id, result):
+        event = self.events[-1]
+        expected = scope()
+        if (self.stopped or event.get("decision") != decision_id or event["action"] != "package"
+                or event["observation"]["scope"] != expected
+                or result["job"] != expected["job"] or result["project"] != expected["project"]
+                or result["product"] != expected["product"] or result["version"] != expected["product_version"]
+                or result["scaffold"] != expected["revision"] or result["tier"] != expected["tier"]
+                or [result["target"]] != expected["targets"] or result["assignment"] != expected["assignment"]):
+            raise ValueError("bridge acceptance scope mismatch")
+        return event["observation"]
+
     def _snapshot(self, request, challenge):
         # Stand-in for separately pinned owner evidence, never an authentication
         # mechanism. No caller-provided evidence or operational secrets accepted.
@@ -95,7 +111,7 @@ class SyntheticBridge:
                     or decision.version != 1 or type(decision.request) is not AuthorizationRequest
                     or type(decision.request.version) is not int or decision.request != request
                     or decision.provider_id != PROVIDER or decision.outcome != "allow"
-                    or decision.decision_id != "synthetic:" + request.action
+                    or decision.decision_id != f"synthetic:{request.action}:{self.source.sequence}"
                     or decision.evidence_reference != "fixture-evidence:" + request.action
                     or type(proof) is not dict or fingerprint(proof) != pin):
                 raise PermissionError("unverified evidence")
@@ -152,7 +168,14 @@ def exercise(bridge):
     events = []
     if audit.exists():
         for line in audit.read_text().splitlines():
-            row = json.loads(line)
+            try:
+                row = json.loads(line)
+                if not isinstance(row, dict) or row.get("job") != JOB or "event" not in row:
+                    raise ValueError("invalid job audit")
+            except ValueError:
+                events.append({"event": "invalid_audit"})
+                result = {}
+                break
             if row["event"] in ("icv_authorization", "icv_failure", "icv_result", "authorization"):
                 events.append({key: row[key] for key in (
                     "event", "phase", "action", "allowed", "decision_id", "evidence_reference",

@@ -1,5 +1,7 @@
 """Local cross-system model and receipt tests. No external destinations."""
 
+from dataclasses import replace
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -7,6 +9,13 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+
+from factory.core.models import Project, ProjectId
+from factory.quality.contracts import RepairPolicy
+from factory.runtime.local import LocalFactory, Objective
+from factory.runtime.readiness import SCAFFOLDS, select_scaffold
+from tools.synthetic_factory import SyntheticPermission
 
 from factory.runtime.sim_distribution import GateBSimDecision, SimResult
 from tools.five_tier_qualification import run_product
@@ -127,6 +136,16 @@ class GateBSimIntegrationTests(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text())
             manifest["target"] = "local-desktop"
             manifest_path.write_text(json.dumps(manifest))
+            with self.assertRaises(ValueError):
+                self.attempt(package)  # A target edit cannot inherit acceptance.
+            key = "queue-planner@1"
+            desktop = replace(SCAFFOLDS[key], target="local-desktop")
+            spec = Objective(Project(ProjectId("queue-planner"), "Queue Planner", desktop.tier),
+                             key, desktop.target)
+            root = Path(directory)
+            with patch("factory.runtime.local.select_scaffold",
+                       partial(select_scaffold, inventory={key: desktop})):
+                package = LocalFactory(SyntheticPermission(root), RepairPolicy(0)).run(spec, root)
             attempt = self.attempt(package)
             evidence = self.call(invocation(attempt, "publish"))
             self.assertEqual(attempt.evaluate(*evidence).result, SimResult.PASSED)

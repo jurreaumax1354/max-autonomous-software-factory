@@ -14,6 +14,7 @@ from factory.core.models import JobId, ProductionTier, Project, ProjectId
 from factory.quality.contracts import RepairPolicy
 from factory.runtime.authorization import AuthorizationProviderV1, AuthorizationRequest, check_provider
 from factory.runtime.icv_inspection import Inspection
+from factory.runtime.acceptance import reconcile
 from factory.runtime.local import (
     Blocked, DELIVERY_SUPPORT, LocalFactory, Objective, check_package, digest,
 )
@@ -275,6 +276,8 @@ class FactoryInbox:
             return visible
 
         r = job.request
+        if reconcile(root) != "COMPLETE":
+            raise ValueError("missing or inconsistent acceptance")
         manifest = root / "manifest.json"
         manifest_bytes = manifest.read_bytes()
         manifest_digest = sha256(manifest_bytes).hexdigest()

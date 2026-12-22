@@ -77,7 +77,7 @@ class Inspection:
                 raise PermissionError("assignment changed")
             if result != {**header, "sha256": tested_hash, "size": len(data)}:
                 raise ValueError("invalid result")
-            record("icv_result", result=result, **context)
+            record("icv_result", result=result, lease_expiry=lease.expires_at.isoformat(), **context)
             return True
         except Exception as exc:
             record("icv_failure", phase=phase, error=type(exc).__name__, **context)

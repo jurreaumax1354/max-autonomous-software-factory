@@ -1,6 +1,6 @@
 """Bounded stdio fixture for the joint BEEMAX/Factory local contract test."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 
 from factory.core.models import JobId
+from factory.runtime.acceptance import LocalFence
 from factory.runtime.authorization import ProviderDecision
 from factory.runtime.bemax_interop import FactoryInbox, GrantBinding, Submission
 from factory.intelligence.contracts import TaskAssignment
@@ -44,7 +45,20 @@ class SyntheticProvider:
     job: JobId = JOB
     project: str = "queue-planner"
 
+    acceptance_fence: LocalFence = field(default_factory=LocalFence, init=False)
+    sequence: int = field(default=0, init=False)
+
+    def __setattr__(self, name, value):
+        fence = vars(self).get("acceptance_fence")
+        if fence and name in {"revoked", "expired", "denied", "inspect_archive", "job", "project", "root"}:
+            with fence.lock:
+                fence.generation += 1
+                object.__setattr__(self, name, value)
+        else:
+            object.__setattr__(self, name, value)
+
     def decide(self, request):
+        self.sequence += 1
         now = datetime.now(timezone.utc)
         principals = dict(PRINCIPALS)
         if self.inspect_archive:
@@ -55,7 +69,7 @@ class SyntheticProvider:
                    and request.principal == request.executor == allowed_executor
                    and request.action in {*principals, "submit", "start", "status", "result", "simulate"}
                    and request.action not in self.denied)
-        return ProviderDecision(request, "synthetic-factory-provider", f"synthetic:{request.action}",
+        return ProviderDecision(request, "synthetic-factory-provider", f"synthetic:{request.action}:{self.sequence}",
                                 f"fixture-evidence:{request.action}", "allow" if allowed else "deny",
                                 True, self.revoked, now - timedelta(minutes=5),
                                 now + timedelta(minutes=-1 if self.expired else 5), True, 0)

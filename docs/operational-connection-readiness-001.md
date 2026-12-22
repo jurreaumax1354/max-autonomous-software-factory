@@ -65,7 +65,21 @@ At handoff all six are REQUEST_PREPARED: no delivery records, submissions, revie
 | sim | Independent MAX-SIM issuer and destination trust, rotation, receipt custody and invalidation, separate from manufacturing. |
 | factory | Durable audit and artifact linkage, independent checkpoint custody, atomic acceptance fence and restart reconciliation. |
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1298d11d72174724d32a3b7bfbf3cc7dc50363b1e8995c29e156270758345d04 -->
+
+## Atomic acceptance v1
+
+[Local commit and recovery procedure](atomic-authorization-acceptance-001.md). The synthetic guard orders in-process withdrawal with result persistence. It is not a Governor epoch. Keep operational acceptance **BLOCKED** and all six packet states unchanged.
+
+- Governor / manufacturing authority and Factory custody: supply the conditional commit mechanism, enforceable deadline and durable allow/withdrawal/uncertainty receipts. Independently retain the decision, transaction, audit prefix and final checkpoint, result and manifest digests. Demonstrate recovery after loss of the commit response.
+- ICVS and Portal execution: bind the active assignment lease to that same commit and prove isolation, stop and teardown under withdrawal.
+- BEEMAX / Portal: pin authenticated correlation and reject replay or incomplete readback after restart. MAX-SIM / Portal: require independently reconciled Gate A and destination trust; never promote a simulated outcome to external authorization.
+
 ## Source-to-connection map
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

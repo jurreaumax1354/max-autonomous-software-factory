@@ -14,6 +14,7 @@ from factory.runtime.destination_verification import (
     AuthenticatedHistory, DestinationEvent, DestinationPolicy, LocalDestinationVerifier,
 )
 from factory.runtime.distribution import DistributionScope, DistributionStatus, evaluate_distribution
+from factory.runtime.acceptance import reconcile
 from factory.runtime.local import check_package, digest
 
 
@@ -90,6 +91,8 @@ class GateBSimVerifier:
             raise ValueError("Factory package does not match simulation scope")
 
     def _package_matches(self) -> bool:
+        if reconcile(self.workspace, job=self.attempt.scope.job_id) != "COMPLETE":
+            return False
         attempt = self.attempt
         scope = attempt.scope
         raw = (self.workspace / "manifest.json").read_bytes()

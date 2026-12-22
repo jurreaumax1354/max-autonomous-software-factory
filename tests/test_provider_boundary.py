@@ -11,6 +11,7 @@ from uuid import uuid4
 from factory.core.models import JobId
 from factory.quality.contracts import RepairPolicy
 from factory.runtime.authorization import ProviderDecision
+from factory.runtime.acceptance import LocalFence
 from factory.runtime.local import LocalFactory
 from tools.synthetic_factory import SyntheticPermission, objective
 
@@ -19,6 +20,7 @@ class ScriptedConnector:
     """Controlled connector responses for boundary validation, not a provider."""
 
     def __init__(self, changes):
+        self.acceptance_fence = LocalFence()  # local scripted fixture only
         self.calls = []
         self.changes = changes
 

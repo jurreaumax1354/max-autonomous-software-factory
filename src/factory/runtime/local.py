@@ -22,7 +22,8 @@ from factory.delivery.contracts import Gate
 from factory.intelligence.contracts import TaskAssignment
 from factory.pipelines.contracts import PipelinePlan, PipelineStage
 from factory.quality.contracts import PermissionBoundary, RepairPolicy
-from factory.runtime.icv_inspection import Inspection
+from factory.runtime import acceptance
+from factory.runtime.icv_inspection import Inspection, Lease
 from factory.runtime.readiness import (
     SCAFFOLDS, component_inventory, readiness_evidence, select_scaffold, tier_inventory,
 )
@@ -141,14 +142,27 @@ class LocalFactory:
         verified_archive: str | None = None
         packaged_manifest: str | None = None
         job_blocker: str | None = None
+        authority = self.provider if self.provider is not None else self.authority
+        fence = getattr(authority, "acceptance_fence", None)
+        generation = getattr(fence, "generation", None)
+        transaction = None
+        inspection_result = None
+        used_decisions = set()
+        audit_head = hashlib.sha256()
 
         def record(event: str, **fields) -> None:
-            with evidence.open("a", encoding="utf-8") as stream:
-                stream.write(json.dumps({"job": job, "event": event, **fields}, sort_keys=True) + "\n")
+            nonlocal inspection_result
+            if event == "icv_result":
+                inspection_result = fields
+            line = (json.dumps({"job": job, "event": event, **fields}, sort_keys=True) + "\n").encode()
+            with evidence.open("ab") as stream:
+                stream.write(line)
+                audit_head.update(line)
                 stream.flush()
                 os.fsync(stream.fileno())
 
-        def permit(action: str) -> None:
+        def permit(action: str):
+            expiry = None
             principal = PRINCIPALS.get(action)
             allowed = False
             fields = {"mode": "legacy_local"}
@@ -157,7 +171,19 @@ class LocalFactory:
                 request = AuthorizationRequest(
                     job, objective.project.id, principal, principal, action, resource,
                 )
-                decision = check_provider(self.provider, self.provider_id, request)
+                # Keep the exact validated validity window without a second provider call.
+                class Capture:
+                    def decide(inner, query):
+                        inner.response = self.provider.decide(query)
+                        return inner.response
+
+                capture = Capture()
+                decision = check_provider(capture, self.provider_id, request)
+                if decision.allowed:
+                    expiry = capture.response.expires_at
+                    if decision.decision_id in used_decisions:
+                        raise AuthorizationLost("replayed decision")
+                    used_decisions.add(decision.decision_id)
                 allowed = decision.allowed
                 fields = {
                     "mode": "provider_v1", "version": request.version,
@@ -174,6 +200,7 @@ class LocalFactory:
                    resource=resource, allowed=allowed, **fields)
             if not allowed:
                 raise AuthorizationLost(action)
+            return {**fields, "action": action, "principal": principal, "resource": resource}, expiry
 
         def command(args: list[str], *, cwd: Path, checked: bool = True) -> subprocess.CompletedProcess[str]:
             started = perf_counter_ns()
@@ -269,7 +296,7 @@ class LocalFactory:
                     "scaffold": objective.scaffold, "target": objective.target}
 
         def package() -> None:
-            nonlocal packaged_manifest
+            nonlocal packaged_manifest, transaction
             assert program is not None
             example = " ".join(program.cases[0].args)
             (workspace / "HANDOFF.txt").write_text(
@@ -281,10 +308,46 @@ class LocalFactory:
             entries = {name: digest(workspace / name) for name in delivery_files}
             if entries[program.archive] != verified_archive or not check_package(workspace, entries):
                 raise ProductDefect("package integrity check failed")
-            manifest = workspace / "manifest.json"
-            manifest.write_text(json.dumps({**manifest_context(), "sha256": entries},
-                                           indent=2) + "\n", encoding="utf-8")
-            packaged_manifest = digest(manifest)
+            payload = (json.dumps({**manifest_context(), "sha256": entries}, indent=2) + "\n").encode()
+            result = {**manifest_context(), "product": str(objective.project.id),
+                      "tier": objective.project.tier.value, "artifact": program.archive,
+                      "artifact_sha256": verified_archive, "assignment": None,
+                      "inspection": inspection_result}
+            if inspection:
+                if not inspection_result:
+                    raise Blocked("missing inspection provenance")
+                result["assignment"] = asdict(inspection.expected)
+
+            def recheck():
+                if digest(evidence) != audit_head.hexdigest():
+                    raise Blocked("audit changed before acceptance")
+                if getattr(authority, "acceptance_fence", None) is not fence:
+                    raise Blocked("changed authorization source")
+                if inspection:
+                    scope = inspection.expected
+                    lease = inspection.resolve(scope.icv_id, scope.assignment_id)
+                    if (type(lease) is not Lease or lease.assignment != scope
+                            or lease.identity_status != "active" or lease.assignment_status != "running"
+                            or lease.environment != inspection_result["environment"]
+                            or asdict(lease.task) != inspection_result["task"]
+                            or lease.expires_at.isoformat() != inspection_result["lease_expiry"]
+                            or datetime.now(timezone.utc) >= lease.expires_at):
+                        raise Blocked("inactive or changed inspection assignment")
+
+            def refresh():
+                recheck()
+                decision, expiry = permit("package")
+                if hasattr(authority, "acceptance_scope"):
+                    decision["bridge"] = authority.acceptance_scope(decision["decision_id"], result)
+                return decision, expiry, recheck
+
+            try:
+                transaction = acceptance.accept(workspace, payload, result, fence, generation, refresh, record)
+            except Exception as exc:
+                record("acceptance_failure", recovery=acceptance.reconcile(workspace),
+                       error=type(exc).__name__)
+                raise Blocked("acceptance not finalized") from exc
+            packaged_manifest = hashlib.sha256(payload).hexdigest()
 
         def complete() -> None:
             nonlocal gate_a
@@ -302,7 +365,10 @@ class LocalFactory:
                     or entries.get(program.archive) != verified_archive
                     or not check_package(workspace, entries)):
                 raise ProductDefect("Gate A manifest or artifact mismatch")
-            record("gate", gate=Gate.PRODUCT_COMPLETE.value, approved=True,
+            if (digest(evidence) != audit_head.hexdigest()
+                    or acceptance.reconcile(workspace) != "MANIFEST_COMMITTED"):
+                raise ProductDefect("missing or inconsistent acceptance")
+            record("gate", gate=Gate.PRODUCT_COMPLETE.value, approved=True, transaction=transaction,
                    scope="synthetic local Python CLI only", artifact_sha256=verified_archive,
                    manifest_sha256=packaged_manifest)
             gate_a = True
