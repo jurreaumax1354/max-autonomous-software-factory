@@ -78,3 +78,33 @@ class DistributionTests(unittest.TestCase):
                 raise OSError("trusted source disconnected")
 
         self.assertFalse(evaluate_distribution(self.scope, Unavailable()).approved)
+
+    def test_malformed_release_scope_never_reaches_trusted_source(self):
+        class UnexpectedRead:
+            calls = 0
+
+            def read_current(self, scope):
+                self.calls += 1
+                return None
+
+        source = UnexpectedRead()
+        for scope in (None, {}, replace(self.scope, build_id=" "), replace(self.scope, package_sha256="")):
+            with self.subTest(scope=scope):
+                self.assertEqual(evaluate_distribution(scope, source).reason, "invalid_release_scope")
+        self.assertEqual(source.calls, 0)
+
+    def test_validated_observation_carries_release_scope_and_receipt(self):
+        result = evaluate_distribution(self.scope, StaticEvidence(self.snapshot))
+        self.assertTrue(result.approved)
+        self.assertEqual(result.scope, self.scope)
+        self.assertEqual(result.submission_id, self.snapshot.submission_id)
+        self.assertEqual(result.required_status, self.snapshot.required_status)
+        self.assertEqual(result.observed_at, self.snapshot.observed_at)
+        self.assertEqual(result.expires_at, self.snapshot.expires_at)
+        for field in ("job_id", "product_id", "release_candidate", "build_id", "platform"):
+            with self.subTest(field=field):
+                mismatch = replace(self.snapshot, scope=replace(self.scope, **{field: "other"}))
+                denied = evaluate_distribution(self.scope, StaticEvidence(mismatch))
+                self.assertFalse(denied.approved)
+                self.assertEqual(denied.reason, "evidence_scope_mismatch")
+                self.assertIsNone(denied.submission_id)

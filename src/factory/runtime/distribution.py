@@ -1,7 +1,7 @@
 """Evaluate a destination evidence snapshot without submitting or publishing."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Protocol
@@ -68,6 +68,11 @@ class DistributionEvaluation:
     reason: str
     status: DistributionStatus | None = None
     evidence_references: tuple[str, ...] = ()
+    scope: DistributionScope | None = None
+    submission_id: str | None = None
+    observed_at: datetime | None = None
+    expires_at: datetime | None = None
+    required_status: DistributionStatus | None = None
 
 
 def _nonempty(value: object) -> bool:
@@ -77,8 +82,13 @@ def _nonempty(value: object) -> bool:
 def evaluate_distribution(
     scope: DistributionScope, source: DestinationEvidenceSource | None = None,
 ) -> DistributionEvaluation:
-    """Validate independent Gate B evidence from an explicitly trusted source."""
-    if (not all(_nonempty(value) for value in vars(scope).values())
+    """Return a scoped observation from an explicitly trusted source.
+
+    An approved result applies only to the validated scope and observation
+    window. It is not distribution authority or a reusable publication grant.
+    """
+    if (type(scope) is not DistributionScope
+            or not all(_nonempty(getattr(scope, field.name)) for field in fields(DistributionScope))
             or not re.fullmatch(r"[0-9a-f]{64}", scope.package_sha256)):
         return DistributionEvaluation(False, "invalid_release_scope")
     if source is None:
@@ -89,7 +99,8 @@ def evaluate_distribution(
         return DistributionEvaluation(False, "destination_evidence_unavailable")
     if snapshot is None:
         return DistributionEvaluation(False, "destination_evidence_unavailable")
-    if not isinstance(snapshot, VerifiedDistributionSnapshot) or snapshot.scope != scope:
+    if (type(snapshot) is not VerifiedDistributionSnapshot
+            or type(snapshot.scope) is not DistributionScope or snapshot.scope != scope):
         return DistributionEvaluation(False, "evidence_scope_mismatch")
     references = (
         snapshot.package_validation, snapshot.account_eligibility, snapshot.declarations,
@@ -113,5 +124,6 @@ def evaluate_distribution(
     return DistributionEvaluation(
         completed,
         "destination_completion_verified" if completed else "destination_not_complete",
-        snapshot.status, references,
+        snapshot.status, references, scope, snapshot.submission_id,
+        snapshot.observed_at, snapshot.expires_at, snapshot.required_status,
     )
