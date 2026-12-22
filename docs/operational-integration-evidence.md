@@ -42,6 +42,10 @@ of real executors, the provider's underlying audit trail and revocation of
 already-running work require the real integration. Local Gate A remains scoped
 to the synthetic CLI and cannot grant authorization.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d7e99d07ae1e6589e3c7d1b2d474b09abd042d17b2ddb42d9e83b0e1c5dae85e -->
+
 ## Validation status
 
 Factory boundary tests use scripted normalized responses to verify allow,
@@ -54,3 +58,54 @@ All requested tests involving the real provider, actual synthetic grant
 lifecycle, BEMAX orchestration and operational ICV identity remain BLOCKED.
 The existing synthetic runner remains available for the previous local
 exercise; it was not substituted for missing operational integration.
+
+## E2E-003 cross-repository discovery
+
+**PARTIAL — provider source located; operational connections blocked.**
+Read-only task references identified `jurreaumax1354/max-portal`. GitHub
+metadata reported it public and active. Its `main` source was inspected at
+`ce6db3fe13bb40dea03a7717b33733520214f553`. Source identity and call contracts below are verified at that
+revision; running instances, credentials, and operational grants are unverified.
+
+| Capability | Existing owner | Actual interface | Factory adapter | Verification |
+| --- | --- | --- | --- | --- |
+| Operational authorization | Portal-OS1 Worker, `max-portal` (verified related authority; complete MAX manufacturing grant owner remains unconfirmed) | [factoryGrant / factoryAuthorized / factoryFence](https://github.com/jurreaumax1354/max-portal/blob/ce6db3fe13bb40dea03a7717b33733520214f553/apps/worker/src/factory-authority.ts#L15): internal calls over D1. Governor product grants recorded in `security_audit`; issuance binds the original session; checks re-evaluate role, expiry and revocation. [project-to-Factory handoff](https://github.com/jurreaumax1354/max-portal/blob/ce6db3fe13bb40dea03a7717b33733520214f553/apps/worker/src/routes/projects.ts#L175) creates Portal intake and invokes the Portal actor. | Existing `AuthorizationProviderV1` remains unbound. Portal's product-level boolean does not identify the Python job/executor/action/workspace or provide a normalized decision with a scoped grant. | Source verified; runtime BLOCKED. |
+| BE-MAX | Portal-OS1 Worker, `max-portal` | [BE-MAX command handlers](https://github.com/jurreaumax1354/max-portal/blob/ce6db3fe13bb40dea03a7717b33733520214f553/apps/worker/src/routes/bemax-commands.ts#L128): Governor-only POST `/api/bemax/commands/preview` and `/execute` under the commands prefix; bounded commands, proposal/confirmation for writes. The separate project handoff is restricted to an owned, completed MAX-GAMES project with required approval and starts the Portal actor. | No Factory objective adapter implemented. A Portal command or handoff is not proof that Python Factory jobs are supported. | Source verified; runtime BLOCKED. |
+| ICV Mesh / ICVS | Portal-OS1 Worker, `max-portal` | [Governor registry](https://github.com/jurreaumax1354/max-portal/blob/ce6db3fe13bb40dea03a7717b33733520214f553/apps/worker/src/routes/icv-registry.ts#L45): `GET /api/registry/icvs` is Governor scoped. [private ICV gateway](https://github.com/jurreaumax1354/max-portal/blob/ce6db3fe13bb40dea03a7717b33733520214f553/apps/worker/src/project-icv-gateway.ts#L20): Worker-private `PROJECT_ICV_EXECUTOR` POST `/execute` with step idempotency, bound project/step/workflow/assignment/ICV, active identity, lease and reviewed inputs. | No adapter: private service binding and permitted executor scope must be established by owner. Registry rows alone do not establish execution. | Source verified; no live registrations or execution verified. |
+| MAX-BRIDGE | Unconfirmed | [cross-node trust ADR](https://github.com/jurreaumax1354/max-portal/blob/ce6db3fe13bb40dea03a7717b33733520214f553/docs/architecture/MAX-SHARED-FOUNDATION-ADR.md#L38) requires an explicit trust boundary. Related bridge references do not identify an approved service under the MAX-BRIDGE name. | None; applicability to this connection needs owner confirmation. | BLOCKED. |
+| Implementation / readiness control | Factory owns its local inventory; Portal owns its separate product actor | Factory `SCAFFOLDS`, dependency graph, and local readiness events in `src/factory/runtime/local.py`; upstream [ProductFactoryActor](https://github.com/jurreaumax1354/max-portal/blob/ce6db3fe13bb40dea03a7717b33733520214f553/apps/worker/src/factory.ts#L62) handles Portal product state. No shared authoritative readiness contract located. | Existing local path preserved; no external synchronization. | Local source verified; shared controller and readiness evidence BLOCKED. |
+
+### Owner inputs required before connection
+
+1. **Authorization:** Identify the authoritative scoped grant interface and
+   version, or approve an existing trusted binding that supplies current
+   job, authentic executor/principal, action, workspace, resource limits,
+   expiry/revocation and evidence. Supply the nonproduction host and approved
+   zero-spend, local-only grant issuance/revocation procedure. Do not interpret
+   Portal's product grant, a Governor credential, or a development fixture as
+   cross-repository authorization.
+2. **BE-MAX:** The Portal owner must approve an isolated host, issuer/audience,
+   staff identity path, and the action that hands off to this Factory, with job
+   correlation and attributable status. Do not use the Portal MAX-GAMES handoff
+   as a substitute for that action.
+3. **ICVS:** Approve a private nonproduction service binding, synthetic scoped
+   assignment, authentic registry identity, and inert local executor/provider
+   under the [nonproduction host contract](https://github.com/jurreaumax1354/max-portal/blob/ce6db3fe13bb40dea03a7717b33733520214f553/docs/architecture/audits/MAX-COGNITIVE-RUNTIME-INTEGRATION-003-HOST-CONTRACT.md#L7). The gateway can route to inference; no approved
+   local-only execution configuration was supplied.
+4. **MAX-BRIDGE:** Identify its owning repository or service, versioned
+   transport and peer identity, approved invocation, audit contract and
+   isolated test procedure; confirm whether it is required.
+5. **Implementation Control:** Confirm whether the Factory's local inventory is
+   authoritative for this integration or provide the actual registry/readiness
+   provider, versioned read interface and owner-authorized synthetic fixture.
+
+### Verification limits
+
+No adapter was added against an incompatible contract. No production or
+nonproduction provider endpoint was called and no job, grant or credential
+was created. Upstream contains [upstream handoff tests](https://github.com/jurreaumax1354/max-portal/blob/ce6db3fe13bb40dea03a7717b33733520214f553/tests/integration/project-factory-handoff.spec.ts#L42) and recovery/command tests; their
+presence was verified in source, but those tests do not prove a live Factory
+connection and were not run. Operational behavioral tests remain blocked.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
