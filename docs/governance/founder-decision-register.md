@@ -42,16 +42,28 @@ detail. See [source register](governing-source-register.md) for limits and
 
 <!-- coderabbit-ai-generated-section:v1:5ee158f2a9d215c435ebd84cbcfffcd53b7d995f69a92173266be8d9e567e113 -->
 
-MAX-FACTORY-AUTH-INTEGRATION-001 adds an
-[authorization design](../architecture/authorization-architecture.md); it does
-not resolve the four pending decisions or grant authorization. The refinement
-request specifies lifecycle states and calls for a Factory-wide context; the
-transition table and companion contract remain proposed pending the complete
-MAX-FACTORY-AUTH-001 source. Founder or delegated authority must resolve
-approver/revoker delegation, conditions for an authorization without an expiry,
-resource-unit windows and ceilings, evidence/retention requirements, and the
-versioning path for the Factory-wide context. No values or authorities are
-selected here.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ef4135c4e8f8755ca69d82412f6b10324f7a614cab170e02b0848fda63c8d866 -->
+
+The [authorization design](../architecture/authorization-architecture.md)
+does not resolve the four pending standards decisions or grant authorization.
+The lifecycle and companion contract remain design proposals. In addition,
+the following decisions are **PENDING**:
+
+- **Approver delegation:** The Founder must decide who may approve each gate,
+  whether authority can be delegated, and the permitted scope.
+- **Revoker delegation:** The Founder must decide who may revoke each grant
+  and whether revocation authority can be delegated.
+- **Delegation validity and revocation rules:** The Founder must decide when
+  a delegation becomes valid, when it expires, and who can revoke it and how
+  that affects dependent grants.
+
+Authorization without expiry, resource windows and ceilings, evidence and
+retention, and versioning of the Factory-wide context remain open design
+questions. No values or authorities are selected here.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

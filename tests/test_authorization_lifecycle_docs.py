@@ -81,6 +81,26 @@ class AuthorizationLifecycleDocumentationTests(unittest.TestCase):
         self.assertIn("If no durable channel is available, keep affected work blocked", text)
         self.assertIn("DENIED, REVOKED and EXPIRED are terminal for that record", text)
 
+    def test_scope_changes_require_new_review_and_cannot_be_self_granted(self):
+        text = normalized(ARCHITECTURE)
+        self.assertIn("material changes require a new proposal and review", text)
+        self.assertIn("delegation must not exceed its grantor's scope, time or budget", text)
+        self.assertIn("executors may not alter policy, bypass enforcement or self-expand permissions", text)
+
+    def test_protected_actions_require_auditable_outcomes(self):
+        text = normalized(ARCHITECTURE)
+        self.assertIn("Persist append-only authorization decisions and audit events", text)
+        self.assertIn("Record a traceable attempt, decision and outcome for every protected action", text)
+        self.assertIn("if durable audit cannot be established, block the operation", text)
+
+    def test_pending_delegation_authority_is_not_assigned(self):
+        decisions = ROOT / "docs/governance/founder-decision-register.md"
+        text = normalized(decisions).split("In addition, the following decisions are **PENDING**:", 1)[1]
+        for decision in ("Approver delegation", "Revoker delegation",
+                         "Delegation validity and revocation rules"):
+            with self.subTest(decision=decision):
+                self.assertIn(f"**{decision}:** The Founder must decide", text)
+
     def test_gate_systems_remain_distinct(self):
         text = normalized(POLICY)
         self.assertIn("separate from Gate A (Product Complete) and Gate B (Distribution Complete)", text)
