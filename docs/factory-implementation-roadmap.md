@@ -1,0 +1,22 @@
+<!-- coderabbit-ai-generated:v1 -->
+
+# Factory implementation roadmap
+
+This sequence is a proposed handoff for MAX-FACTORY-KERNEL-001 after founder
+acceptance; no Kernel implementation or publication occurs in this package.
+
+| Order | Deliverable and dependency | Verification before progressing |
+| --- | --- | --- |
+| 0 | Obtain missing governing documents, confirm ownership/CI access and founder decisions in [technical decisions](technical-decisions.md). | Reconcile contradictions against original text; record approved requirements, exceptions and control owners. |
+| 1 | Define versioned Kernel boundaries, identity, product/job linkage, durable lifecycle and authorization. | Contract, persistence, recovery, access-denial and migration/compatibility tests; no automatic external publication. |
+| 2 | Implement product repository qualification and evidence register with provenance, integrity and retention. Depends on identity and permissions. | Fixture-based tests for missing ownership, stale records, untrusted evidence, integrity failures and isolation. |
+| 3 | Implement versioned MAX-STANDARDS profiles, applicability and policy freshness. Depends on evidence, approved policy ownership and reviewed source snapshots. | Date-bound tests for future, expired, superseded, unknown and changed policies; fail closed for unresolved blocking applicability. |
+| 4 | Implement capability-aware planning, BEMAX assignment and authorized specialist execution. Depends on Kernel and profiles. | Test missing/revoked capabilities, bounded retries, replay/recovery and explicit approvals; mock external providers. |
+| 5 | Implement independent MAX-QA technical and applicable gameplay evaluations, including human evidence. | Test incomplete, failed, stale and mismatched evidence; confirm no automated proxy certifies enjoyment or satisfaction. |
+| 6 | Implement Gate A, delivery manifest and Gate B per destination, consuming immutable evaluation snapshots. | Negative and positive gate tests, authorization boundaries, package integrity and actual destination result handling. |
+| 7 | Add approved platform adapters, recurring source monitoring and CI only when access, test fixtures and permissions are available. | Sandbox/provider-specific verification, change review and owner approval before activation; no inferred store acceptance. |
+
+Every milestone needs explicit contracts, independent tests and traceable
+records. Platform or legal thresholds without approved, current evidence stay
+unresolved and block affected decisions. See the
+[capability matrix](factory-capability-matrix.md) for current status.
