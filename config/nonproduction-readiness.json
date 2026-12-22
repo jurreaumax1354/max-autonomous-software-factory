@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "enabled": false,
+  "environment": "nonproduction",
+  "max_spend_usd": 0,
+  "external_distribution": false,
+  "beemax": {
+    "approval": null,
+    "caller": null,
+    "transport": null,
+    "audience": null,
+    "request_integrity": null,
+    "result_store": null
+  },
+  "icvs": {
+    "approval": null,
+    "identity": null,
+    "capability": null,
+    "workflow": null,
+    "step": null,
+    "assignment": null,
+    "lease": null,
+    "attestation": null
+  },
+  "portal": {
+    "approval": null,
+    "environment_id": null,
+    "executor_binding": null,
+    "resource_policy": null,
+    "isolation_control": null
+  },
+  "governor": {
+    "approval": null,
+    "provider": null,
+    "binding": null,
+    "principal": null,
+    "job": null,
+    "project": null,
+    "repository": null,
+    "workspace": null,
+    "action": null,
+    "grant": null,
+    "revocation_source": null
+  },
+  "sim": {
+    "approval": null,
+    "destination": null,
+    "issuer": null,
+    "transport": null,
+    "trust_anchor": null,
+    "key_policy": null,
+    "receipt_store": null
+  },
+  "factory": {
+    "approval": null,
+    "endpoint": null,
+    "custodian": null,
+    "audit_store": null,
+    "replay_store": null,
+    "retention_policy": null,
+    "recovery_witness": null
+  }
+}
