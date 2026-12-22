@@ -38,7 +38,19 @@ For **each** row supply an independently verifiable decision ID, appointed signe
 
 For **each** row: no dispatch receipt, no named approver established, no evidence received, identity/authority/decision/revocation files missing, verification UNVERIFIED, expiry unknown and revocation unknown. No independent verifier or verification timestamp is recorded. No owner response was inferred. Run the [offline register](../tools/owner_attestations.py) with current evidence to derive the next dated assessment. A separate verified operational authorization is mandatory even if every row becomes VERIFIED.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1b044fc164b3b99616dd43d21cf7f456c212fea5ca045cf8fe1c1cdad6366343 -->
+
+## Custody lifecycle — OWNER-EVIDENCE-INTAKE-AND-VERIFICATION-001
+
+Use the [intake contract and reconciliation runbook](owner-evidence-intake-001.md) and [custody tool](../tools/owner_intake.py) for the six packets above. The offline register distinguishes dispatched_at, received count, accepted count, latest intake result, authenticated decision, technical verification, review completion, verification time, expiry/revocation and currently_valid. Each state transition is tied to a dated audit event, input and review digests and prior head.
+
+At handoff all six are REQUEST_PREPARED: no delivery records, submissions, reviews or rejections. Verified 0/6. No operational clearance. The empty register reconciled on restart. Test-only transitions never enter this register. The operational provider, grants and private connections remain subject to the owner prerequisites below.
+
 ## Source-to-connection map
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
