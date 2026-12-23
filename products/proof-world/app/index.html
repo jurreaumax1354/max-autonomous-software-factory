@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Proof World · MAX Games</title>
+<link rel="stylesheet" href="map.css">
+<header><b>◆ MAX <span>GAMES</span></b><small id="save">Local world</small></header>
+<main>
+  <section>
+    <div class="row"><h1>Proof World</h1><b id="clock"></b></div>
+    <div id="map" role="img" aria-label="World map"></div>
+    <footer><span>🔵 Explorer</span><span>🟠 Guide</span><span>⛰ Rock</span></footer>
+  </section>
+  <aside>
+    <small>FIELD NOTES</small>
+    <h2 id="location">Crossroads</h2>
+    <p id="event" role="status">Opening your world…</p>
+    <div class="pad" aria-label="Movement">
+      <button data-act="north" aria-label="Move north">↑</button>
+      <button data-act="west" aria-label="Move west">←</button>
+      <button data-act="south" aria-label="Move south">↓</button>
+      <button data-act="east" aria-label="Move east">→</button>
+    </div>
+    <p class="hint">Move with the arrow keys or tap a direction.</p>
+    <article><small>◆ GUIDE</small><p id="reply"></p>
+      <div class="row"><button data-act="greet">Greet guide</button><button data-act="help">Help guide</button></div>
+    </article>
+    <p id="stats"></p>
+    <button data-act="advance">Advance one hour</button>
+    <button data-act="enter" title="Advance one hour per elapsed real hour, up to seven days">Catch up</button>
+    <button id="recover" hidden>Restore previous save</button>
+  </aside>
+</main>
+<script type="module" src="main.js"></script>
+</html>
