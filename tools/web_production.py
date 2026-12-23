@@ -12,7 +12,8 @@ from time import monotonic_ns
 from zipfile import BadZipFile
 
 from factory.core.models import JobId
-from factory.runtime import acceptance
+from factory.runtime import acceptance, first_party_web
+from factory.quality.universal import browser_checks
 from factory.runtime.acceptance import _encode
 from factory.runtime.execution_plan import discover
 from factory.runtime.local import digest
@@ -59,17 +60,23 @@ def job_id(pin, target):
     return JobId("synthetic-" + _digest([PROFILE, pin, target])[:32])
 
 
-def branch(output, execution, target, provider, source, done, coordinator, base=None, *, snapshot=None):
+def branch(output, execution, target, provider, source, done, coordinator, base=None, *,
+           snapshot=None, revalidate=None):
     plan = execution["plan"]
     pin = execution["sha256"]
     job = job_id(pin, target)
     root = output / job
     product = plan["product"]
     info = plan["destinations"][target]
-    if not info["recipe"] or info["recipe"]["engine"] != "static-web":
+    native = plan.get("profile") == first_party_web.PROFILE
+    if native and (target != "web" or _digest(plan) != pin or product != first_party_web.REQUEST
+                   or revalidate is None):
+        raise ValueError("invalid first-party plan")
+    if not native and (not info["recipe"] or info["recipe"]["engine"] != "static-web"):
         raise ValueError("no resolved static recipe")
     original = source
-    record, permit, finish, commit = open_boundary(root, execution, target, provider, done, PROFILE)
+    profile = first_party_web.PROFILE if native else PROFILE
+    record, permit, finish, commit = open_boundary(root, execution, target, provider, done, profile)
     try:
         if target == "web":
             permit("validate-inputs", "inventory")
@@ -83,7 +90,8 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
             # Independent checks on the same immutable, bounded in-memory snapshot.
             with coordinator(max_workers=2) as pool:
                 hashes = pool.submit(inventory, source)
-                rendered = pool.submit(web_files, source, name)
+                rendered = (pool.submit(first_party_web.manufacture, source, plan) if native
+                            else pool.submit(web_files, source, name))
                 files = rendered.result()
                 record("parallel", checks=["inventory", "render"], inputs=hashes.result())
         else:
@@ -95,19 +103,30 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
         artifact = digest(root / "site.zip")
         finish("package")
         permit("validate", "qualify")
-        evidence = chromium(candidate)
+        if native:
+            from tools.proof_world_browser import qualify
+            evidence = qualify(candidate, root)
+            browser_checks({}, evidence, target)
+        else:
+            evidence = chromium(candidate)
         record("browser", artifact=artifact, evidence=evidence)
         finish("validate")
         context = {"job": job, "project": product["project_id"], "product": product["product_id"],
-                   "version": product["product_version"], "scaffold": PROFILE, "target": target,
+                   "version": product["product_version"], "scaffold": profile, "target": target,
                    "plan": pin, "source": plan["source_sha256"], "inventory": hashes,
                    "recipe": info["recipe"]["version"], "recipe_sha256": _digest(info["recipe"]),
                    "adapter_sha256": _digest(info["adapter"]), "synthetic": True}
+        if native:
+            context.update(intake=plan["intake_id"], production_plan=plan["production_plan_sha256"],
+                           reference_sha256=first_party_web.REFERENCE, product_origin="first-party",
+                           authorization_mode="synthetic-local", browser_sha256=_digest(evidence))
         payload = _encode({**context, "sha256": {"site.zip": artifact}})
         result = {**context, "artifact": "site.zip", "artifact_sha256": artifact,
                   "browser_sha256": _digest(evidence)}
 
         def refresh():
+            if native:
+                revalidate()
             verify_package(root / "site.zip", hashes)
             return permit("accept", "package")
 
@@ -120,16 +139,26 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
         if snapshot is not None:
             retain(root, execution, target, snapshot, original)
 
-def run(store, product, checkpoint, source, pinned, output, providers, coordinator=ThreadPoolExecutor):
+def run(store, product, checkpoint, source, pinned, output, providers, coordinator=ThreadPoolExecutor,
+        *, first_party=False):
     """Factory owns the verified graph; the replaceable host receives eligible branches."""
-    execution = discover(store, product, checkpoint, source, chromium=True)
+    execution = discover(store, product, checkpoint, source, chromium=not first_party, first_party=first_party)
     plan = execution["plan"]
     if _encode(execution) != _encode(pinned):
         raise ValueError("execution plan mismatch")
-    if plan["product"]["rights_reference"] != "fixture-only" or set(plan["destinations"]) - {"web", "web+pwa"}:
+    if first_party:
+        if plan["profile"] != first_party_web.PROFILE or set(plan["destinations"]) != {"web"}:
+            raise ValueError("invalid Web scope")
+    elif plan["product"]["rights_reference"] != "fixture-only" or set(plan["destinations"]) - {"web", "web+pwa"}:
         raise ValueError("synthetic Web targets only")
     if output.resolve().is_relative_to(source.resolve()) or output.resolve().is_relative_to(store.resolve()):
         raise ValueError("workspace must be separate")
+
+    def check_inputs():
+        current = discover(store, product, checkpoint, source, first_party=True)
+        if _encode(current) != _encode(execution):
+            raise ValueError("changed first-party inputs")
+
     snapshot, files = inspect_with_contents(source)
     if _digest(snapshot["files"]) != plan["source_sha256"]:
         raise ValueError("changed snapshot")
@@ -143,7 +172,9 @@ def run(store, product, checkpoint, source, pinned, output, providers, coordinat
         try:
             if target == "web+pwa" and base is None:
                 raise ValueError("Web prerequisite incomplete")
-            candidate = branch(output, execution, target, providers.get(target), files, done, coordinator, base, snapshot=snapshot)
+            candidate = branch(output, execution, target, providers.get(target), files, done,
+                               coordinator, base, snapshot=snapshot,
+                               revalidate=check_inputs if first_party else None)
             if acceptance.reconcile(output / job) != "COMPLETE":
                 raise ValueError("unconfirmed result")
             if target == "web":

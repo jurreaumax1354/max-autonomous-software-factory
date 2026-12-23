@@ -87,7 +87,11 @@ def _combined(request, snapshot, files, engine, host, registry):
 
 
 def discover(store: Path, product_id: str, checkpoint: str, source: Path, *,
-             chromium=False, android=False, ios=False, consolidated=False):
+             chromium=False, android=False, ios=False, consolidated=False, first_party=False):
+    if first_party:
+        if chromium or android or ios or consolidated:
+            raise ValueError("conflicting planning profiles")
+        chromium = True
     record = reconcile(store, product_id, checkpoint)
     plan = record["plan"]
     intake = plan["intake"]
@@ -116,6 +120,12 @@ def discover(store: Path, product_id: str, checkpoint: str, source: Path, *,
         branches = {target: registry_api.resolve(registry, engine, target, host, chromium=chromium)
                     for target in request["targets"]}
         pin = registry_api.CHROMIUM_PIN if chromium else registry_api.PIN
+    if first_party:
+        from factory.runtime import first_party_web
+        if set(branches) != {"web"}:
+            raise ValueError("first-party Web only")
+        branches["web"] = first_party_web.resolve(request, files, branches["web"])
+        pin = _digest([pin, branches["web"]])
     body = {
         "contract": "execution-plan/v1", "production_plan_sha256": record["plan_sha256"],
         "checkpoint": checkpoint, "job": plan["job"], "product": request,
@@ -126,6 +136,8 @@ def discover(store: Path, product_id: str, checkpoint: str, source: Path, *,
         "blockers": plan["blockers"], "execution_authorized": False,
         "recovery": "isolate failed branch and dependents; reconcile and reauthorize a new attempt",
     }
+    if first_party:
+        body.update(profile=first_party_web.PROFILE, intake_id=plan["intake_id"])
     if consolidated:
         body["intake_id"] = plan["intake_id"]
         body["profile"] = "consolidated-export/v1"
