@@ -1,4 +1,4 @@
-"""Single intake, local synthetic manufacturing only. No publication or signing."""
+"""Single intake, local test authorization only. No publication or signing."""
 import argparse
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 import json
@@ -9,6 +9,7 @@ from zipfile import BadZipFile
 
 from factory.quality.universal import NATIVE, WEB
 from factory.runtime import android_profile, ios_profile, product_intake, qualification
+from factory.runtime import first_party_eligibility as first_party
 from factory.runtime.acceptance import _encode, _hash, _publish
 from factory.runtime.execution_plan import discover
 from factory.runtime.local import digest
@@ -31,9 +32,31 @@ def branch_id(pin, target):
     return android.job_id(pin, target)
 
 
-def prepare(store, product, checkpoint, source, optional=()):
+def _first_party_job(execution):
+    return {"contract": first_party.EXPORT, "pathway": "first-party-max",
+            "eligibility": first_party.decision(), "authorization_mode": "synthetic-local",
+            "execution": execution, "required": ["web"], "optional": [],
+            "branches": {"web": branch_id(execution["sha256"], "web")},
+            "delivery_authorized": False}
+
+
+def prepare(store, product, checkpoint, source, optional=(), *, eligibility=None, prior_root=None):
+    if eligibility is not None:
+        if optional or prior_root is None or prior_root.is_symlink():
+            raise ValueError("exact required scope and prior evidence required")
+        original = discover(store, product, checkpoint, source, first_party=True)
+        execution = first_party.bind(eligibility, original)
+        prior = _observe(prior_root, original, "web", *inspect_with_contents(source),
+                         first_party.QUALIFICATION)
+        if not prior["local_pass"] or prior["artifact_sha256"] != first_party.PACKAGE:
+            raise ValueError("unverified prior Web qualification")
+        return _first_party_job(execution)
+    if prior_root is not None:
+        raise ValueError("first-party eligibility required")
     execution = discover(store, product, checkpoint, source, consolidated=True)
     plan = execution["plan"]
+    if product == first_party.decision()["product_id"] or plan["source_sha256"] == first_party.SOURCE:
+        raise ValueError("first-party source cannot be reclassified")
     targets = set(plan["destinations"])
     if not set(optional) < targets or len(set(optional)) != len(optional):
         raise ValueError("need distinct optional targets and at least one required target")
@@ -121,7 +144,13 @@ def summarize(root, job, pins, snapshot, files):
     rows = {t: _observe(root, execution, t, snapshot, files, pins.get(t)) for t in job["branches"]}
     for target, row in rows.items():
         row["required"] = target in job["required"]
-    return {"contract": CONTRACT, "job_sha256": _digest(job), "synthetic": True,
+    route = {"contract": CONTRACT, "synthetic": True}
+    if job["contract"] == first_party.EXPORT:
+        route = {k: job[k] for k in ("contract", "pathway", "authorization_mode", "eligibility")}
+        route.update(eligibility_sha256=plan["eligibility_sha256"], u02_sha256=plan["u02_sha256"])
+        if rows["web"]["local_pass"] and rows["web"]["artifact_sha256"] != first_party.PACKAGE:
+            raise ValueError("unexpected first-party artifact")
+    return {**route, "job_sha256": _digest(job),
             "product": plan["product"]["product_id"], "version": plan["product"]["product_version"],
             "repository": plan["product"]["repository"], "intake_id": plan["intake_id"],
             "checkpoint": plan["checkpoint"], "source_sha256": plan["source_sha256"],
@@ -140,10 +169,18 @@ def _snapshot(store, source, job):
     return snapshot, files
 
 
-def run(store, source, root, job, providers, *, optional=(), coordinator=ThreadPoolExecutor):
+def run(store, source, root, job, providers, *, optional=(), coordinator=ThreadPoolExecutor,
+        eligibility=None, prior_root=None):
     """Operator scope is separate from supplied plan bytes. One exclusive attempt root."""
     plan = job["execution"]["plan"]
-    expected = prepare(store, plan["product"]["product_id"], plan["checkpoint"], source, optional)
+
+    def resolve():
+        return prepare(store, plan["product"]["product_id"], plan["checkpoint"], source, optional,
+                       eligibility=eligibility, prior_root=prior_root)
+
+    expected = resolve()
+    if eligibility is not None and any(type(p) is not SyntheticProvider for p in providers.values()):
+        raise ValueError("local test provider only")
     if _encode(expected) != _encode(job) or set(providers) - job["branches"].keys():
         raise ValueError("plan or selection mismatch")
     if any(root.resolve().is_relative_to(p.resolve()) for p in (source, store)):
@@ -161,6 +198,11 @@ def run(store, source, root, job, providers, *, optional=(), coordinator=ThreadP
     _publish(root / "job.json", _encode(job), lambda: None)
     done = set()
 
+    def revalidate():
+        if (_encode(resolve()) != _encode(job) or digest(root / "job.json") != _digest(job)
+                or digest(root / job["branches"]["web"] / "site.zip") != first_party.PACKAGE):
+            raise ValueError("first-party binding changed before acceptance")
+
     def dispatch(target, base=None):
         started = monotonic_ns()
         provider = providers.get(target)
@@ -171,7 +213,8 @@ def run(store, source, root, job, providers, *, optional=(), coordinator=ThreadP
                 if target == "web+pwa" and base is None:
                     raise ValueError("Web prerequisite unavailable")
                 candidate = web.branch(root, execution, target, provider, inputs, done, coordinator,
-                                       base, snapshot=snapshot)
+                                       base, snapshot=snapshot,
+                                       revalidate=revalidate if eligibility is not None else None)
             elif target == ios_profile.TARGET:
                 ios.branch(root, execution, provider, inputs, snapshot, coordinator)
             else:
@@ -227,8 +270,17 @@ def reconcile(store, source, root, checkpoint):
         raise ValueError("untrusted consolidated index")
     prior = strict_json(raw)
     job = strict_json((root / "job.json").read_bytes())
-    if prior["job_sha256"] != _digest(job) or job["contract"] != CONTRACT:
+    if prior["job_sha256"] != _digest(job) or job["contract"] not in (CONTRACT, first_party.EXPORT):
         raise ValueError("untrusted consolidated job")
+    if job["contract"] == first_party.EXPORT:
+        execution = job["execution"]
+        plan = execution["plan"].copy()
+        for key in ("export_contract", "u02_sha256", "eligibility_sha256"):
+            plan.pop(key)
+        original = {"plan": plan, "sha256": _digest(plan), "audit": execution["u02_audit"]}
+        expected = _first_party_job(first_party.bind(job["eligibility"], original))
+        if _encode(expected) != _encode(job):
+            raise ValueError("inconsistent first-party binding")
     claim = store / (".u07-" + job["execution"]["sha256"])
     if claim.is_symlink() or claim.read_bytes() != _encode({"job_sha256": _digest(job)}):
         raise ValueError("unmatched execution claim")
