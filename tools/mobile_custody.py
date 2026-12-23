@@ -1,0 +1,90 @@
+"""Local source reservations and unsigned inspection readback. No transfer or grants."""
+
+from factory.runtime.acceptance import _hash
+from factory.runtime.android_package import inspect_archive
+from factory.runtime.android_profile import JAVA, OUTPUTS, PLAY
+from factory.runtime.product_intake import _digest
+from tools.proof_world_mobile import IOS, ROOT, TARGETS
+from tools.integration_readiness import pinned
+
+
+def branch(prepared, source_pin, target):
+    """The coordinator supplies its independently retained source.json digest."""
+    plan = pinned(prepared / "source.json", source_pin)
+    if (plan["contract"] != "proof-world-mobile-source/v1" or plan["targets"] != TARGETS
+            or plan["distribution"] is not False or target not in TARGETS):
+        raise ValueError("unapproved mobile plan")
+    engine = prepared / "engine.js"
+    if engine.is_symlink() or _hash(engine.read_bytes()) != plan["engine_sha256"]:
+        raise ValueError("engine substitution")
+    apple = target == IOS
+    folder = ROOT / ("ios" if apple else "android")
+    inputs = [folder / "build.py", folder / ("ProofWorld.swift" if apple else "MainActivity.java")]
+    if not apple:
+        inputs.extend(ROOT.parents[2] / "src/factory/runtime" / name
+                      for name in ("android_package.py", "android_profile.py"))
+    binding = dict(source_plan=source_pin, source=plan["source"], product=plan["product"],
+                   version=plan["version"], application_id=plan["application_id"], target=target,
+                   recipe="proof-world-ios-unsigned/v1" if apple else f"proof-world-{target}/v1",
+                   adapter={p.name: _hash(p.read_bytes()) for p in inputs},
+                   engine_sha256=plan["engine_sha256"],
+                   expected="ProofWorld.app" if apple else OUTPUTS[target])
+    return dict(binding=binding, branch_id=_digest(binding))
+
+
+def inspect(branch_record, job, inspection_pin):
+    """Reconcile a trusted worker's inspection; unsigned intermediates remain blocked."""
+    b = branch_record["binding"]
+    target = b["target"]
+    apple = target == IOS
+    if target not in TARGETS or b["expected"] != ("ProofWorld.app" if apple else OUTPUTS[target]):
+        raise ValueError("unrecognized destination or artifact")
+    receipt = pinned(job / ("evidence.json" if apple else "inspection.json"), inspection_pin)
+    if (_digest(b) != branch_record["branch_id"] or receipt["recipe"] != b["recipe"]
+            or receipt["signing"] != "unsigned"):
+        raise ValueError("wrong inspection scope")
+    package = job / b["expected"]
+    if package.is_symlink():
+        raise ValueError("unsafe package")
+    if apple:
+        identity = receipt["identity"]
+        if (identity["CFBundleIdentifier"] != b["application_id"]
+                or identity["CFBundleShortVersionString"] != b["version"]
+                or identity["CFBundleVersion"] != "1" or receipt["inputs"]["ProofWorld.swift"]
+                != b["adapter"]["ProofWorld.swift"] or receipt["inputs"]["build.py"] != b["adapter"]["build.py"]
+                or receipt["inputs"]["engine.js"] != b["engine_sha256"]):
+            raise ValueError("Apple inputs changed")
+        paths = list(package.iterdir())
+        if any(p.is_symlink() or not p.is_file() for p in paths):
+            raise ValueError("unexpected app member")
+        members = {p.name: _hash(p.read_bytes()) for p in paths}
+        if (set(members) != {"Info.plist", "ProofWorld", "engine.js"}
+                or members != receipt["files"] or members["engine.js"] != b["engine_sha256"]):
+            raise ValueError("changed app inventory")
+        return _digest(members)
+    if (receipt["target"] != target or receipt["artifact"] != OUTPUTS[target]
+            or receipt["identity"] != dict(application_id=b["application_id"], version_name=b["version"],
+                                           version_code=1)
+            or receipt["inputs"]["assets/engine.js"] != b["engine_sha256"]
+            or receipt["inputs"][JAVA] != b["adapter"]["MainActivity.java"]
+            or receipt["members"].get(("base/" if target == PLAY else "") + "assets/engine.js") != b["engine_sha256"]
+            or inspect_archive(package, target) != receipt["members"]
+            or _hash(package.read_bytes()) != receipt["sha256"]):
+        raise ValueError("changed Android package")
+    return receipt["sha256"]
+
+
+def records(scope, execution, log, reason, *, job=None, inspection_pin=None):
+    if not execution or not reason or not log or (job is None) != (inspection_pin is None):
+        raise ValueError("incomplete execution record")
+    artifact = None if job is None else inspect(scope, job, inspection_pin)
+    if _digest(scope["binding"]) != scope["branch_id"]:
+        raise ValueError("changed branch")
+    qualification = dict(contract="mobile-local-qualification/v1", **scope, execution=execution,
+                         log_sha256=_hash(log), reason=reason, inspection_sha256=inspection_pin,
+                         artifact_sha256=artifact, status="BLOCKED", authorization=None,
+                         installed=False, runtime_verified=False, gate_a=False)
+    handoff = dict(contract="mobile-bridge-reservation/v1", **scope, execution=execution,
+                   qualification_sha256=_digest(qualification), artifact_sha256=artifact,
+                   authorized=False, transferred=False, accepted=False, status="BLOCKED")
+    return qualification, handoff
