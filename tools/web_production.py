@@ -3,10 +3,7 @@
 import argparse
 from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
-from hashlib import sha256
 import json
-import os
 from pathlib import Path
 import resource
 import subprocess
@@ -15,17 +12,16 @@ from time import monotonic_ns
 from zipfile import BadZipFile
 
 from factory.core.models import JobId
-from factory.delivery.contracts import Gate
 from factory.runtime import acceptance
-from factory.runtime.acceptance import _encode, _hash, _publish
-from factory.runtime.authorization import AuthorizationRequest, check_provider
+from factory.runtime.acceptance import _encode
 from factory.runtime.execution_plan import discover
-from factory.runtime.local import PRINCIPALS, digest
+from factory.runtime.local import digest
 from factory.runtime.product_intake import _digest
 from factory.runtime.source_snapshot import inspect_with_contents
 from factory.runtime.web_package import PROFILE, inventory, pwa_files, verify_package, web_files
 from tools.bemax_factory_fixture import SyntheticProvider
 from tools.web_browser import chromium
+from tools.destination_boundary import open_boundary
 
 # The child has no product directory on its import path. Inputs are data only.
 PACK = """
@@ -67,58 +63,10 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
     job = job_id(pin, target)
     root = output / job
     product = plan["product"]
-    tasks = {t["stage"]: t for t in plan["tasks"] if t["target"] in ("shared", target)}
     info = plan["destinations"][target]
     if not info["recipe"] or info["recipe"]["engine"] != "static-web":
         raise ValueError("no resolved static recipe")
-    if type(provider) is not SyntheticProvider:
-        raise PermissionError("explicit synthetic provider required")
-    fence = provider.acceptance_fence
-    generation = fence.generation
-    root.mkdir(mode=0o700)
-    audit = root / "audit.jsonl"
-    head = sha256()
-    used = set()
-
-    def record(event, **fields):
-        line = _encode(dict(event=event, job=job, plan=pin, target=target, **fields)) + b"\n"
-        with audit.open("ab") as stream:
-            stream.write(line)
-            stream.flush()
-            os.fsync(stream.fileno())
-        head.update(line)
-
-    def guard():
-        if fence.generation != generation or digest(audit) != head.hexdigest():
-            raise ValueError("authority or audit changed")
-
-    def permit(stage, action):
-        task = tasks[stage]
-        if not set(task["depends_on"]) <= done:
-            raise ValueError("dependency not satisfied")
-        principal = PRINCIPALS[action]
-        request = AuthorizationRequest(job, product["project_id"], principal, principal, action, str(root))
-
-        class Capture:
-            def decide(self, query):
-                self.response = provider.decide(query)
-                return self.response
-
-        capture = Capture()
-        check = check_provider(capture, "synthetic-factory-provider", request)
-        fields = asdict(check)
-        record("authorization", action=action, task=task["id"], principal=principal,
-               resource=str(root), **fields)
-        if not check.allowed or check.decision_id in used:
-            raise PermissionError(check.reason)
-        used.add(check.decision_id)
-        guard()
-        return fields, capture.response.expires_at, guard
-
-    def finish(stage):
-        done.add(tasks[stage]["id"])
-        record("checkpoint", task=tasks[stage]["id"])
-
+    record, permit, finish, commit = open_boundary(root, execution, target, provider, done, PROFILE)
     try:
         if target == "web":
             permit("validate-inputs", "inventory")
@@ -159,19 +107,7 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
             verify_package(root / "site.zip", hashes)
             return permit("accept", "package")
 
-        tx = acceptance.accept(root, payload, result, fence, generation, refresh, record)
-        done.add(tasks["accept"]["id"])
-        permit("manifest", "complete")
-        if acceptance.reconcile(root) != "MANIFEST_COMMITTED":
-            raise ValueError("acceptance incomplete")
-        guard()
-        record("gate", gate=Gate.PRODUCT_COMPLETE.value, transaction=tx, approved=True,
-               scope=PROFILE, manifest_sha256=_hash(payload))
-        report = dict(job=job, gate_a=True, local_delivery_ready=True, audit_sha256=head.hexdigest(),
-                      gate_b_ext="BLOCKED", gate_b_sim="NOT_EVALUATED", synthetic=True)
-        _publish(root / "report.json", _encode(report), guard)
-        if acceptance.reconcile(root) != "COMPLETE":
-            raise ValueError("inconsistent delivery")
+        commit(payload, result, refresh)
         return candidate
     except Exception as exc:
         record("failure", error=type(exc).__name__, recovery=acceptance.reconcile(root))

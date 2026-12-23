@@ -11,7 +11,7 @@ from factory.intelligence.contracts import Evidence
 from factory.quality.contracts import ExecutionRecord
 from factory.runtime.engines import detect
 from factory.runtime.product_intake import _digest, reconcile
-from factory.runtime import production_catalog as registry_api
+from factory.runtime import android_profile, production_catalog as registry_api
 from factory.runtime.source_snapshot import inspect_with_contents
 from factory.runtime.toolchains import probe
 
@@ -45,7 +45,7 @@ def _tasks(context, targets):
     return tasks
 
 
-def discover(store: Path, product_id: str, checkpoint: str, source: Path, *, chromium=False):
+def discover(store: Path, product_id: str, checkpoint: str, source: Path, *, chromium=False, android=False):
     record = reconcile(store, product_id, checkpoint)
     plan = record["plan"]
     intake = plan["intake"]
@@ -59,12 +59,19 @@ def discover(store: Path, product_id: str, checkpoint: str, source: Path, *, chr
     if chromium:
         present = os.access("/usr/local/bin/coderabbit-agent-browser", os.X_OK)
         host["tools"]["shared-chromium-cli"] = {"status": "READY" if present else "MISSING"}
-    branches = {target: registry_api.resolve(registry, engine, target, host, chromium=chromium)
-                for target in request["targets"]}
+    if android:
+        if chromium:
+            raise ValueError("conflicting planning profiles")
+        branches = android_profile.resolve_android(request, snapshot, files, engine, host)
+        pin = android_profile.PIN
+    else:
+        branches = {target: registry_api.resolve(registry, engine, target, host, chromium=chromium)
+                    for target in request["targets"]}
+        pin = registry_api.CHROMIUM_PIN if chromium else registry_api.PIN
     body = {
         "contract": "execution-plan/v1", "production_plan_sha256": record["plan_sha256"],
         "checkpoint": checkpoint, "job": plan["job"], "product": request,
-        "source_sha256": intake["source_sha256"], "catalog_sha256": registry_api.CHROMIUM_PIN if chromium else registry_api.PIN,
+        "source_sha256": intake["source_sha256"], "catalog_sha256": pin,
         "engine": engine, "host": host, "destinations": branches,
         "dependencies": snapshot["dependencies"], "manifests": snapshot["manifests"],
         "limits": registry_api.LIMITS, "requires": plan["requires"], "criteria": plan["criteria"],
@@ -85,11 +92,12 @@ def main():
     parser.add_argument("product")
     parser.add_argument("checkpoint")
     parser.add_argument("source", type=Path)
+    parser.add_argument("--android", action="store_true")
     parser.add_argument("--chromium", action="store_true")
     parser.add_argument("--expect", help="independently retained execution plan digest")
     args = parser.parse_args()
     try:
-        result = discover(args.store, args.product, args.checkpoint, args.source, chromium=args.chromium)
+        result = discover(args.store, args.product, args.checkpoint, args.source, chromium=args.chromium, android=args.android)
         if args.expect is not None and args.expect != result["sha256"]:
             parser.error("execution plan changed")
     except (ValueError, KeyError, TypeError, OSError, RecursionError) as exc:
