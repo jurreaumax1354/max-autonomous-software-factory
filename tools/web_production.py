@@ -2,7 +2,7 @@
 
 import argparse
 from base64 import b64encode
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 import json
 from pathlib import Path
 import resource
@@ -17,6 +17,7 @@ from factory.runtime.acceptance import _encode
 from factory.runtime.execution_plan import discover
 from factory.runtime.local import digest
 from factory.runtime.product_intake import _digest
+from factory.runtime.qualification import retain
 from factory.runtime.source_snapshot import inspect_with_contents
 from factory.runtime.web_package import PROFILE, inventory, pwa_files, verify_package, web_files
 from tools.bemax_factory_fixture import SyntheticProvider
@@ -57,7 +58,7 @@ def job_id(pin, target):
     return JobId("synthetic-" + _digest([PROFILE, pin, target])[:32])
 
 
-def branch(output, execution, target, provider, source, done, coordinator, base=None):
+def branch(output, execution, target, provider, source, done, coordinator, base=None, *, snapshot=None):
     plan = execution["plan"]
     pin = execution["sha256"]
     job = job_id(pin, target)
@@ -112,6 +113,9 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
     except Exception as exc:
         record("failure", error=type(exc).__name__, recovery=acceptance.reconcile(root))
         raise
+    finally:
+        if snapshot is not None:
+            retain(root, execution, target, snapshot, source)
 
 def run(store, product, checkpoint, source, pinned, output, providers, coordinator=ThreadPoolExecutor):
     """Factory owns the verified graph; the replaceable host receives eligible branches."""
@@ -136,14 +140,14 @@ def run(store, product, checkpoint, source, pinned, output, providers, coordinat
         try:
             if target == "web+pwa" and base is None:
                 raise ValueError("Web prerequisite incomplete")
-            candidate = branch(output, execution, target, providers.get(target), files, done, coordinator, base)
+            candidate = branch(output, execution, target, providers.get(target), files, done, coordinator, base, snapshot=snapshot)
             if acceptance.reconcile(output / job) != "COMPLETE":
                 raise ValueError("unconfirmed result")
             if target == "web":
                 base = candidate
             results[target] = {"job": job, "verdict": "PASS", "artifact": digest(output/job/"site.zip"),
                                "manifest": digest(output/job/"manifest.json")}
-        except (ValueError, OSError, subprocess.SubprocessError, BadZipFile) as exc:
+        except (CancelledError, ValueError, OSError, subprocess.SubprocessError, BadZipFile) as exc:
             results[target] = {"job": job, "verdict": "BLOCKED", "reason": str(exc)[:300]}
     return results
 

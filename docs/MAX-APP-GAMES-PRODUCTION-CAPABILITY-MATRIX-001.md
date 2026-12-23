@@ -28,6 +28,10 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 
 <!-- coderabbit-ai-generated-section:v1:bcbc3f3c84c8f4ade2ec0d3c1123da220f6f84fea5bdd0b311ef3e3c3d789cea -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:76c55e8175ee277fe0f2b1ffe3dfac5e96ee8c01af38d2d4cc07b9e733240354 -->
+
 | # | Capability | Verdict · maturity | Evidence, missing proof and accountable work |
 |---|---|---|---|
 | 01 | Intake | PASS · locally tested U01 | [Directory and ZIP imports](MAX-APP-GAMES-INTAKE-PLAN-001.md) produce planning records only. L Objective and Submission remain separate. |
@@ -44,15 +48,17 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 | 12 | Package generation | PARTIAL · locally tested | L build_archive creates Python archives. U03 produces verified Web and PWA ZIPs. U04 AAB and APK adapters are unqualified pending native tooling. [U05](u05-execution-report.md) exercises archive structure and ZIP integrity on synthetic data only. |
 | 13 | Submission assets | NOT IMPLEMENTED · designed | Example icons are inputs only. U06 capture build-linked screenshots, icons and localized descriptions. |
 | 14 | Signing and identity | PARTIAL · implemented, unverified signing | [U04 test-only policy](u04-android-operator.md); SDK signing not exercised, no production credentials. [U05](u05-ios-operator.md) allows unsigned archives only. |
-| 15 | Automated QA | PASS · locally tested for bounded cases | F:tests/test_tier_qualification.py; separate product tests exist. U03–U06 consume independent product suites. |
+| 15 | Automated QA | PASS · locally tested for bounded cases | F:tests/test_tier_qualification.py; separate product tests exist. [U06](u06-qualification-standard.md) selects gates and scopes local test evidence; product suites remain required. |
 | 16 | Runtime/device/browser compatibility | PARTIAL · historical Web checks | P:MAX-CHESS-REMEDIATION-002/TEST-RESULTS.md is revision-specific. U03 adds Chromium synthetic smoke and [offline PWA](u03-pwa-qualification.md); U06 needs physical devices. |
-| 17 | Security, privacy and accessibility | PARTIAL · documented plus limited tests | Q, scoped historical axe checks. U06 verify dependencies, permissions, SDK behavior, disclosures and human findings. |
-| 18 | Performance | PARTIAL · locally tested | L command timing is build telemetry; U06 define product budgets and measure on named devices. |
+| 17 | Security, privacy and accessibility | PARTIAL · documented plus limited tests | Q, scoped historical axe checks. U06 inventories dependencies, permissions and declarations; SDK behavior, disclosures and human review remain open. |
+| 18 | Performance | PARTIAL · locally tested | L command timing is build telemetry; U06 supports explicit budgets and browser observations; device measurements remain open. |
 | 19 | Integrity and reproducibility | PASS · locally tested for CLI | A and test_archive_ignores_filesystem_metadata. U03 repeated ZIP and manifest digests with fixed intake; U07 repeat for native outputs. |
-| 20 | Destination validation | PARTIAL · cross-process simulation | D and [SIM tests](../tests/test_sim_distribution.py) verify outcome contracts. U03–U06 add real package validators. |
+| 20 | Destination validation | PARTIAL · cross-process simulation | D and [SIM tests](../tests/test_sim_distribution.py) verify outcome contracts. [U06 coverage](u06-coverage.md) separates package checks from runtime, policy and human qualification. |
 | 21 | Export and delivery | PARTIAL · implemented | L HANDOFF.txt and single manifest. U07 aggregate only accepted outputs and include failure ledger. |
 | 22 | Gate A | PARTIAL · locally tested | A validates one local product. U07 require all selected mandatory outputs and applicable human evidence. |
 | 23 | Authorized Gate B | PARTIAL · cross-process SIM | [Chain tests](../tests/test_full_chain.py) separate simulation permission. External account and outcome **NOT VERIFIED**. U08 separate authority. |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

@@ -1,6 +1,6 @@
 """U05 synthetic unsigned archive branch; never installs or distributes."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 import json
 from pathlib import Path
 import plistlib
@@ -14,6 +14,7 @@ from factory.runtime.execution_plan import discover
 from factory.runtime.ios_profile import EXPORT, PROFILE, TARGET, inspect_icon, metadata
 from factory.runtime.local import digest
 from factory.runtime.product_intake import _digest
+from factory.runtime.qualification import retain
 from factory.runtime.source_snapshot import inspect_with_contents
 from tools.bemax_factory_fixture import SyntheticProvider
 from tools.destination_boundary import open_boundary
@@ -82,10 +83,12 @@ def run(store, product, checkpoint, source, pinned, output, provider, coordinato
         commit(payload, result, lambda: permit("accept", "package"))
         status.update(verdict="LOCAL_ARCHIVE_ONLY", artifact=artifact, gate_a=True,
                       manifest=digest(root / "manifest.json"))
-    except (ValueError, OSError, subprocess.SubprocessError, BadZipFile, plistlib.InvalidFileException) as exc:
+    except (CancelledError, ValueError, OSError, subprocess.SubprocessError, BadZipFile, plistlib.InvalidFileException) as exc:
         status["reason"] = str(exc) if isinstance(exc, (ValueError, PermissionError)) else type(exc).__name__
         status["recovery"] = acceptance.reconcile(root)
         record("failure", reason=status["reason"], recovery=status["recovery"])
+    finally:
+        retain(root, execution, TARGET, snapshot, files)
     return status
 
 

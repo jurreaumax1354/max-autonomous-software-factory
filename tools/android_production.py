@@ -1,6 +1,6 @@
 """U04 local synthetic Android production. No install, upload or production key options."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
@@ -15,6 +15,7 @@ from factory.runtime.android_profile import OUTPUTS, PROFILE, Signing, signing_p
 from factory.runtime.execution_plan import discover
 from factory.runtime.local import digest
 from factory.runtime.product_intake import _digest
+from factory.runtime.qualification import retain
 from factory.runtime.source_snapshot import inspect_with_contents
 from tools.bemax_factory_fixture import SyntheticProvider
 from tools.destination_boundary import open_boundary
@@ -24,7 +25,7 @@ def job_id(pin, target):
     return JobId("synthetic-" + _digest([PROFILE, pin, target])[:32])
 
 
-def branch(output, execution, target, provider, files):
+def branch(output, execution, target, provider, files, snapshot=None):
     plan = execution["plan"]
     info = plan["destinations"][target]
     job = job_id(execution["sha256"], target)
@@ -84,11 +85,14 @@ def branch(output, execution, target, provider, files):
         commit(payload, result, refresh)
         status.update(gate_a=True, verdict="PASS", artifact=artifact,
                       manifest=digest(root / "manifest.json"))
-    except (ValueError, OSError, BadZipFile, ParseError, subprocess.SubprocessError) as exc:
+    except (CancelledError, ValueError, OSError, BadZipFile, ParseError, subprocess.SubprocessError) as exc:
         status["reason"] = str(exc) if isinstance(exc, (ValueError, PermissionError)) else type(exc).__name__
         if boundary:
             boundary.record("failure", error=type(exc).__name__, recovery=acceptance.reconcile(root),
                             reason=status["reason"])
+    finally:
+        if boundary and snapshot is not None:
+            retain(root, execution, target, snapshot, files)
     return status
 
 
@@ -105,7 +109,7 @@ def run(store, product, checkpoint, source, pinned, output, providers, coordinat
     if _digest(snapshot["files"]) != plan["source_sha256"]:
         raise ValueError("changed snapshot")
     with coordinator(max_workers=2) as pool:
-        futures = {t: pool.submit(branch, output, execution, t, providers.get(t), files)
+        futures = {t: pool.submit(branch, output, execution, t, providers.get(t), files, snapshot)
                    for t in plan["destinations"]}
         return {t: work.result() for t, work in futures.items()}
 
