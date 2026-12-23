@@ -45,7 +45,7 @@ return {ok:!!ok,visible,initialized:window.factoryReady===true,
 """
 
 
-def lifecycle(root, files):
+def lifecycle(root, files, offline_probe=None):
     result = {}
     result["install"] = evaluate("""
         const r=await navigator.serviceWorker.ready;
@@ -70,7 +70,7 @@ def lifecycle(root, files):
           return {ok:res.ok && failed,uncachedFailed:failed};
         """)
         command("reload")
-        result["offline_launch"] = evaluate(SMOKE)
+        result["offline_launch"] = offline_probe() if offline_probe else evaluate(SMOKE)
     finally:
         command("set", "offline", "off")
 

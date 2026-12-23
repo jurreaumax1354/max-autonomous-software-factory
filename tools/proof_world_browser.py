@@ -4,11 +4,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from factory.runtime.web_package import inventory
-from tools.web_browser import ROOT, ORIGIN, command, evaluate
+from tools.web_browser import ROOT, ORIGIN, command, evaluate, lifecycle
 
 # The product's CSP denies fetch. Inspect served bytes from the neutral staging page.
 RESOURCES = """
-const types={html:'text/html',js:'javascript',css:'text/css',json:'application/json',txt:'text/plain'};
+const types={html:'text/html',js:'javascript',css:'text/css',json:'application/json',txt:'text/plain',png:'image/png',webmanifest:'manifest+json'};
 for (const [path,hash] of Object.entries(FILES)){
   const r=await fetch(BASE+path,{cache:'no-store',redirect:'error'});
   const digest=await crypto.subtle.digest('SHA-256',await r.arrayBuffer());
@@ -70,6 +70,51 @@ return {ok:version===8 && p.x===3 && p.y===2 && world.events[5]==='Player moved'
 """
 
 
+def offline_world(files, job):
+    hashes = inventory({k: v for k, v in files.items() if k != "sw.js"})
+    shell = evaluate("""
+        const scope=new URL('./',location).href;
+        const keys=(await caches.keys()).filter(k=>k.startsWith('factory:'+scope+':'));
+        const controller=navigator.serviceWorker.controller;
+        if(keys.length!==1 || controller?.scriptURL!==scope+'sw.js' ||
+           document.querySelector('link[rel=manifest]').href!==scope+'manifest.webmanifest')
+          return {ok:false,keys};
+        const cache=await caches.open(keys[0]);
+        const hashes=HASHES;
+        for(const [path,hash] of Object.entries(hashes)){
+          const response=await fetch(path);
+          const bytes=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());
+          if(!response.ok || Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')!==hash)
+            return {ok:false,path};
+        }
+        return {ok:!navigator.onLine && (await cache.keys()).length===Object.keys(hashes).length,
+                cache:keys[0],scope,verified:Object.keys(hashes).length};
+    """.replace("HASHES", json.dumps(hashes)))
+    return dict(ok=True, shell=shell, **exercise_world(job, offline=True))
+
+
+def exercise_world(job, offline=False):
+    views = []
+    for width in (375, 1280):
+        command("set", "viewport", str(width), "800")
+        view = evaluate(STATE + VIEW)
+        if view["width"] != width:
+            raise ValueError("wrong viewport")
+        views.append(view)
+    command("press", "ArrowRight")
+    result = evaluate(STATE + EXERCISE)
+    command("reload")
+    restored = evaluate(STATE + """
+        await wait(()=>label('save')==='Saved locally · v8');
+        return {ok:(OFFLINE ? !navigator.onLine : true) && label('location').endsWith('3, 2') && label('clock').includes('Hour 9') &&
+          label('reply').includes('remember your help') && read().world.resident.reputation===4};
+    """.replace("OFFLINE", json.dumps(offline)))
+    if command("errors") or (not offline and "[error]" in command("console").lower()):
+        raise ValueError("Chromium diagnostics failed")
+    command("screenshot", str((job / "browser.png").resolve()))
+    return dict(viewports=views, exercise=result, reload=restored)
+
+
 def qualify(files, job):
     with TemporaryDirectory(dir=ROOT) as temp:
         folder = Path(temp)
@@ -87,29 +132,23 @@ def qualify(files, job):
         command("console", "--clear")
         try:
             command("open", base)
-            views = []
-            for width in (375, 1280):
-                command("set", "viewport", str(width), "800")
-                view = evaluate(STATE + VIEW)
-                if view["width"] != width:
-                    raise ValueError("wrong viewport")
-                views.append(view)
-            command("press", "ArrowRight")
-            result = evaluate(STATE + EXERCISE)
-            command("reload")
-            restored = evaluate(STATE + """
-                await wait(()=>label('save')==='Saved locally · v8');
-                return {ok:label('location').endsWith('3, 2') && label('clock').includes('Hour 9') &&
-                  label('reply').includes('remember your help') && read().world.resident.reputation===4};
-            """)
-            if command("errors") or "[error]" in command("console").lower():
-                raise ValueError("Chromium diagnostics failed")
-            command("screenshot", str((job / "browser.png").resolve()))
-            return {"viewports": views, "mime": mime, "exercise": result, "reload": restored,
-                    "origin": base, "console_errors": 0}
+            if "sw.js" in files:
+                checks = lifecycle(folder, files, lambda: offline_world(files, job))
+                launch = checks["offline_launch"]
+                if (checks["updated"]["cache"] == checks["restored"]["cache"]
+                        or checks["restored"]["cache"] != launch["shell"]["cache"]
+                        or checks["interrupted"]["cache"] != checks["restored"]["cache"]):
+                    raise ValueError("incorrect cache transition")
+                return dict(origin=base, mime=mime, lifecycle=checks, viewports=launch["viewports"],
+                            installed_launch="BLOCKED")
+            return dict(origin=base, mime=mime, console_errors=0, **exercise_world(job))
         finally:
             evaluate(STATE + """
                 if(location.href!==EXPECTED)return {ok:false};
+                const reg=await navigator.serviceWorker.getRegistration();
+                if(reg?.scope===location.href)await reg.unregister();
+                for(const name of await caches.keys())
+                  if(name.startsWith('factory:'+location.href+':'))await caches.delete(name);
                 localStorage.removeItem(key);
                 localStorage.removeItem(key+'.previous');
                 return {ok:true};

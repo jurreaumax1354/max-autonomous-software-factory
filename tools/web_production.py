@@ -12,7 +12,7 @@ from time import monotonic_ns
 from zipfile import BadZipFile
 
 from factory.core.models import JobId
-from factory.runtime import acceptance, first_party_web
+from factory.runtime import acceptance, first_party_web, first_party_pwa
 from factory.quality.universal import browser_checks
 from factory.runtime.acceptance import _encode
 from factory.runtime.execution_plan import discover
@@ -68,17 +68,18 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
     root = output / job
     product = plan["product"]
     info = plan["destinations"][target]
-    native = plan.get("profile") == first_party_web.PROFILE
-    if native and (target != "web" or _digest(plan) != pin or product != first_party_web.REQUEST
+    pwa = plan.get("profile") == first_party_pwa.PROFILE
+    native = pwa or plan.get("profile") == first_party_web.PROFILE
+    if native and (target != (first_party_pwa.TARGET if pwa else "web") or _digest(plan) != pin or product != first_party_web.REQUEST
                    or revalidate is None):
         raise ValueError("invalid first-party plan")
     if not native and (not info["recipe"] or info["recipe"]["engine"] != "static-web"):
         raise ValueError("no resolved static recipe")
     original = source
-    profile = first_party_web.PROFILE if native else PROFILE
+    profile = plan["profile"] if native else PROFILE
     record, permit, finish, commit = open_boundary(root, execution, target, provider, done, profile)
     try:
-        if target == "web":
+        if native or target == "web":
             permit("validate-inputs", "inventory")
             finish("validate-inputs")
         permit("prepare", "initialize")
@@ -95,12 +96,14 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
                 files = rendered.result()
                 record("parallel", checks=["inventory", "render"], inputs=hashes.result())
         else:
-            files = pwa_files(base, name, source)
+            files = first_party_pwa.manufacture(base) if pwa else pwa_files(base, name, source)
         finish("build")
         permit("package", "package")
         hashes = inventory(files)
         candidate = package(root, files, record)
         artifact = digest(root / "site.zip")
+        if pwa and artifact != plan["expected_artifact_sha256"]:
+            raise ValueError("unexpected PWA artifact")
         finish("package")
         permit("validate", "qualify")
         if native:
@@ -120,6 +123,9 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
             context.update(intake=plan["intake_id"], production_plan=plan["production_plan_sha256"],
                            reference_sha256=first_party_web.REFERENCE, product_origin="first-party",
                            authorization_mode="synthetic-local", browser_sha256=_digest(evidence))
+        if pwa:
+            context.update(eligibility_sha256=plan["eligibility_sha256"],
+                           parent_index_sha256=plan["parent_index_sha256"])
         payload = _encode({**context, "sha256": {"site.zip": artifact}})
         result = {**context, "artifact": "site.zip", "artifact_sha256": artifact,
                   "browser_sha256": _digest(evidence)}
