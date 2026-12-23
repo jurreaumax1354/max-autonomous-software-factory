@@ -29,17 +29,22 @@ private final class World: ObservableObject {
     enum Fault: Error { case engine, invalidFrame }
     @Published private(set) var frame: Frame?
     @Published private(set) var error: String?
-    private let context = JSContext()
+    private var context: JSContext?
     private let slot = URL.applicationSupportDirectory.appendingPathComponent("world.json")
 
     init() {
+        load()
+    }
+
+    func load() {
         do {
-            guard let js = context, let url = Bundle.main.url(forResource: "engine", withExtension: "js")
+            guard let js = JSContext(), let url = Bundle.main.url(forResource: "engine", withExtension: "js")
                 else { throw Fault.engine }
             js.evaluateScript(try String(contentsOf: url, encoding: .utf8))
             guard js.exception == nil else { throw Fault.engine }
             try FileManager.default.createDirectory(at: slot.deletingLastPathComponent(),
                                                      withIntermediateDirectories: true)
+            context = js
             run("open")
         } catch {
             self.error = "World engine unavailable."
@@ -50,11 +55,15 @@ private final class World: ObservableObject {
         do {
             guard let js = context else { throw Fault.engine }
             var payload = frame?.save ?? ""
-            if action == "open" && FileManager.default.fileExists(atPath: slot.path) {
-                let saved = try JSONDecoder().decode(Save.self, from: Data(contentsOf: slot))
-                payload = saved.payload
-                guard Save(payload).digest == saved.digest else { throw Fault.invalidFrame }
-                guard !payload.isEmpty else { throw Fault.invalidFrame }
+            if action == "open" {
+                do {
+                    let saved = try JSONDecoder().decode(Save.self, from: Data(contentsOf: slot))
+                    payload = saved.payload
+                    guard !payload.isEmpty, Save(payload).digest == saved.digest else { throw Fault.invalidFrame }
+                } catch CocoaError.fileReadNoSuchFile {
+                    // Only a missing file permits a new world. Protected data may be temporarily unreadable.
+                    payload = ""
+                }
             }
             js.exception = nil
             let args: [Any] = [action, payload, floor(Date().timeIntervalSince1970 * 1000)]
@@ -63,8 +72,10 @@ private final class World: ObservableObject {
                 else { throw Fault.engine }
             let next = try JSONDecoder().decode(Frame.self, from: Data(response.utf8))
             guard next.cells.count == 49, !next.save.isEmpty else { throw Fault.invalidFrame }
-            let bytes = try JSONEncoder().encode(Save(next.save))
-            try bytes.write(to: slot, options: [.atomic, .completeFileProtection])
+            if next.save != payload {
+                let bytes = try JSONEncoder().encode(Save(next.save))
+                try bytes.write(to: slot, options: [.atomic, .completeFileProtection])
+            }
             frame = next
             error = nil
         } catch {
@@ -108,7 +119,7 @@ struct ProofWorld: App {
                             }
                         }.buttonStyle(.borderedProminent).controlSize(.large)
                     } else {
-                        Button("Retry load") { world.run("open") }
+                        Button("Retry load") { world.load() }
                     }
                 }.padding()
             }

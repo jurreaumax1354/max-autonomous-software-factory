@@ -1,5 +1,7 @@
 """Local source reservations and unsigned inspection readback. No transfer or grants."""
 
+import re
+
 from factory.runtime.acceptance import _hash
 from factory.runtime.android_package import inspect_archive
 from factory.runtime.android_profile import JAVA, OUTPUTS, PLAY
@@ -23,6 +25,7 @@ def branch(prepared, source_pin, target):
     if not apple:
         inputs.extend(ROOT.parents[2] / "src/factory/runtime" / name
                       for name in ("android_package.py", "android_profile.py"))
+        inputs.append(ROOT.parents[2] / "tools/native_workers.py")
     binding = dict(source_plan=source_pin, source=plan["source"], product=plan["product"],
                    version=plan["version"], application_id=plan["application_id"], target=target,
                    recipe="proof-world-ios-unsigned/v1" if apple else f"proof-world-{target}/v1",
@@ -30,6 +33,35 @@ def branch(prepared, source_pin, target):
                    engine_sha256=plan["engine_sha256"],
                    expected="ProofWorld.app" if apple else OUTPUTS[target])
     return dict(binding=binding, branch_id=_digest(binding))
+
+
+def _toolchain(binding, receipt):
+    """Validate tool identity from the independently pinned unsigned inspection."""
+    apple = binding["target"] == IOS
+    if apple:
+        versions = receipt["toolchain"]
+        hashes = versions["tool_sha256"]
+        required = {"swiftc", "lipo", "vtool"}
+        fields = {"xcode", "compiler", "sdk", "sdk_path"}
+    else:
+        versions = receipt["versions"]
+        hashes = receipt["tools"]
+        required = {"java", "javac", "android.jar", "aapt2", "d8", "d8.jar"}
+        fields = {"jdk", "platform", "build_tools", "aapt2", "d8"}
+        if binding["target"] == PLAY:
+            required.add("bundletool.jar")
+            if versions.get("bundletool") != "1.18.2":
+                raise ValueError("wrong bundletool version")
+        else:
+            required.add("zipalign")
+        if (receipt["adapter_sha256"] != binding["adapter"]["build.py"]
+                or not re.fullmatch(r"17(?:\.\d+){0,3}", versions["jdk"])
+                or versions["platform"] != "35" or versions["build_tools"] != "35.0.0"):
+            raise ValueError("wrong Android adapter or toolchain")
+    if (set(hashes) != required or any(not re.fullmatch("[a-f0-9]{64}", v) for v in hashes.values())
+            or any(not isinstance(versions.get(k), str) or not versions[k].strip() for k in fields)):
+        raise ValueError("incomplete toolchain evidence")
+    return _digest({"versions": versions, "tools": hashes})
 
 
 def inspect(branch_record, job, inspection_pin):
@@ -43,6 +75,7 @@ def inspect(branch_record, job, inspection_pin):
     if (_digest(b) != branch_record["branch_id"] or receipt["recipe"] != b["recipe"]
             or receipt["signing"] != "unsigned"):
         raise ValueError("wrong inspection scope")
+    _toolchain(b, receipt)
     package = job / b["expected"]
     if package.is_symlink():
         raise ValueError("unsafe package")
@@ -88,3 +121,59 @@ def records(scope, execution, log, reason, *, job=None, inspection_pin=None):
                    qualification_sha256=_digest(qualification), artifact_sha256=artifact,
                    authorized=False, transferred=False, accepted=False, status="BLOCKED")
     return qualification, handoff
+
+def worker_result(scope, execution, worker, environment, job, exit_code, log, inspection_pin=None):
+    """Coordinator readback only. A local worker label is not an authenticated grant."""
+    if not worker or not environment or not isinstance(exit_code, int):
+        raise ValueError("missing worker observation")
+    target = scope["binding"]["target"]
+    if exit_code == 0:
+        if not inspection_pin:
+            raise ValueError("missing worker inspection")
+        state = "UNSIGNED_INSPECTED"
+        reason = "unsigned intermediate; signing and runtime qualification outstanding"
+    else:
+        if inspection_pin:
+            raise ValueError("failed execution cannot provide an artifact")
+        preflight = log.startswith(b"BLOCKED:") and not job.exists() and not job.is_symlink()
+        state = "BLOCKED" if preflight else "FAILED"
+        reason = log.decode().strip() if preflight else "worker failure; quarantine job"
+    qualification, reservation = records(scope, execution, log, reason,
+                                        job=job if not exit_code else None, inspection_pin=inspection_pin)
+    toolchain = None
+    if not exit_code:
+        path = job / ("evidence.json" if target == IOS else "inspection.json")
+        toolchain = _toolchain(scope["binding"], pinned(path, inspection_pin))
+    observation = dict(contract="mobile-worker-observation/v1", worker=worker,
+                       worker_authenticated=False, environment_sha256=_digest(environment),
+                       toolchain_sha256=toolchain, exit_code=exit_code, build=state,
+                       package="INSPECTED_UNSIGNED" if not exit_code else "NOT_VERIFIED",
+                       qualification=qualification, reservation=reservation,
+                       installation="BLOCKED", runtime="NOT_TESTED", distribution=False)
+    return {"observation": observation, "sha256": _digest(observation)}
+
+
+def destination_registry(previous, results):
+    """Create a derivative report, preserving the original Web and PWA entries."""
+    targets = dict(previous["targets"])
+    if (set(results) != set(TARGETS) or previous["product"] != "proof-world"
+            or set(targets) != set(TARGETS) | {"web", "web+pwa"}):
+        raise ValueError("incomplete destination set")
+    executions = set()
+    for target, result in results.items():
+        row = result["observation"]
+        q = row["qualification"]
+        binding = q["binding"]
+        if (_digest(row) != result["sha256"] or _digest(q) != row["reservation"]["qualification_sha256"]
+                or _digest(binding) != q["branch_id"] or binding["target"] != target
+                or binding["product"] != previous["product"] or q["execution"] in executions
+                or any(binding[k] != targets["web"]["identity"][k] for k in ("source", "version"))):
+            raise ValueError("inconsistent worker observation")
+        executions.add(q["execution"])
+        targets[target] = dict(first_party_recipe=binding["recipe"], implementation="IMPLEMENTED_UNQUALIFIED",
+                               build=row["build"], package=row["package"], artifact_sha256=q["artifact_sha256"],
+                               installation=row["installation"], runtime=row["runtime"],
+                               observation_sha256=result["sha256"], destination_qualified=False,
+                               authorization="NONE", distribution="BLOCKED")
+    return dict(contract="mobile-destination-review/v1", previous_sha256=_digest(previous),
+                product=previous["product"], targets=targets, operational=False, distribution_authorized=False)

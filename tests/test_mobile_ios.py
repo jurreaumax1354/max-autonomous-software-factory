@@ -2,6 +2,7 @@
 from pathlib import Path
 import plistlib
 import runpy
+import struct
 import tempfile
 import unittest
 
@@ -35,6 +36,36 @@ class IOSInventoryTests(unittest.TestCase):
     def test_reject_non_macho(self):
         (self.root / "ProofWorld").chmod(0o700)
         self.reject("Mach-O")
+
+    def test_arm64_prefix_alone_is_not_an_executable(self):
+        binary = self.root / "ProofWorld"
+        binary.chmod(0o700)
+        for kind, size in [(6, 8), (2, 4096)]:
+            binary.write_bytes(struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0, kind, 1, size, 0, 0)
+                               + bytes(16))
+            self.reject("Mach-O")
+
+    def test_device_metadata_rejects_simulator_and_conflicting_targets(self):
+        check = ios["validate_device"]
+        check("arm64", "  platform IOS\n  minos 16.0")
+        for platform, target in [("IOSSIMULATOR", "16.0"), ("IOS", "17.0"), ("MACOS", "16.0")]:
+            with self.assertRaises(ValueError):
+                check("arm64", f"platform {platform}\nminos {target}")
+        with self.assertRaises(ValueError):
+            check("arm64", "platform IOS\nminos 16.0\nplatform IOSSIMULATOR")
+
+    def test_toolchain_requires_owner_pin_and_compatible_versions(self):
+        check = ios["validate_toolchain"]
+        versions = dict(xcode="Xcode 16.1\nBuild version TEST", compiler="Apple Swift version 6.0",
+                        sdk="18.1")
+        check(versions, "TEST")
+        for pin in (None, "OTHER"):
+            with self.assertRaises(ValueError):
+                check(versions, pin)
+        for bad in [dict(xcode="Xcode 16.1 RC\nBuild version TEST"), dict(sdk="15.5"),
+                    dict(compiler="Apple Swift version 5.6"), dict(compiler="Swift version 6.0")]:
+            with self.assertRaises(ValueError):
+                check(versions | bad, "TEST")
 
     def test_refuse_provisioning_or_extra_files(self):
         (self.root / "embedded.mobileprovision").touch()

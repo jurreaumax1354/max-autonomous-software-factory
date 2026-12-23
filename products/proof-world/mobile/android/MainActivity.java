@@ -65,9 +65,14 @@ public final class MainActivity extends Activity {
         }
         setContentView(scroll);
         storage = getSharedPreferences("max.proof-world.v1", MODE_PRIVATE);
-        saved = storage.getString("state", "");
+        try {
+            saved = storage.getString("state", "");
+        } catch (ClassCastException invalidSave) {
+            info.setText("Unreadable local save. Restore a verified copy.");
+            return;
+        }
         if ((storage.contains("state") || storage.contains("digest")) &&
-                (saved.isEmpty() || !checksum(saved).equals(storage.getString("digest", "")))) {
+                (saved.isEmpty() || !checksum(saved).equals(storage.getAll().get("digest")))) {
             info.setText("Invalid local save. Restore a verified copy.");
             return;
         }
@@ -82,7 +87,12 @@ public final class MainActivity extends Activity {
             return;
         }
         // No navigation, JS bridge, remote content or HTML UI.
-        runtime = new WebView(this);
+        try {
+            runtime = new WebView(this);
+        } catch (RuntimeException unavailable) {
+            info.setText("An enabled, compatible Android System WebView is required.");
+            return;
+        }
         runtime.getSettings().setAllowFileAccess(false);
         runtime.getSettings().setAllowContentAccess(false);
         runtime.getSettings().setBlockNetworkLoads(true);
@@ -107,11 +117,12 @@ public final class MainActivity extends Activity {
                 StringBuilder grid = new StringBuilder();
                 for (int i = 0; i < cells.length(); i++) {
                     JSONObject c = cells.getJSONObject(i);
-                    grid.append(c.getBoolean("player") ? "@" : c.getBoolean("guide") ? "G"
+                    grid.append(c.getBoolean("player") ? (c.getBoolean("guide") ? "*" : "@")
+                            : c.getBoolean("guide") ? "G"
                             : c.getBoolean("obstacle") ? "#" : ".");
                     grid.append(i % 7 == 6 ? "\n" : " ");
                 }
-                String details = "@ Explorer   G Guide   # Rock\nHour " + result.getLong("hour")
+                String details = "@ Explorer   G Guide   * Both   # Rock\nHour " + result.getLong("hour")
                         + " · Reputation " + result.getInt("reputation") + "\n"
                         + result.getString("reply") + "\n" + result.getString("event");
                 String next = result.getString("save");
