@@ -17,11 +17,17 @@ PYTHONPATH=src python3 -m tools.consolidated_export "$ROOT/records" "$ROOT/input
 
 The first command calls [register](../src/factory/runtime/product_intake.py) once and resolves one combined execution-plan/v1. The operator retains the printed digest independently as INDEX_SHA256. Both commands exit 1 on PARTIAL; verify the JSON and digest, not just the exit code. Optional destinations must be explicitly named via repeated --optional during creation; at least one must remain required. The Factory derives synthetic providers only for selected fixture jobs. No delivery command exists.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f8c6f7018f434df4750e213d53c77302e35371445b7dc7870347f65f811fcc7d -->
+
 - jobs/job.json (consolidated-export/v1) binds U01 intake, project, source inventory digest, plan, U02 execution digest, catalog pins, capabilities, required and optional sets, shared tasks, host, detected engine, per-target recipes and deterministic job IDs. Profile-specific request views narrow target selection only. No alternate source, wrapper or engine substitution. The operator must trust the checkout and retain original inputs.
-- Shared input bytes are checked against the U01 record. [Web](../tools/web_production.py) precedes dependent PWA packaging. [Android](../tools/android_production.py) gets separate Play and Direct calls. U07 blocks disposable signing even if tools appear. [Apple](../tools/ios_production.py) retains unsigned-only handling. Dispatch is serial across destinations with existing in-branch coordination. The [common boundary](../tools/destination_boundary.py) rechecks authorization and preserves atomic acceptance. No additional scheduler.
+- Shared input bytes are checked against the U01 record. [Web](../tools/web_production.py) precedes dependent PWA packaging. [Android](../tools/android_production.py) gets separate Play and Direct calls. U07 blocks disposable signing even if tools appear. [Apple](../tools/ios_production.py) retains unsigned-only handling. At U07 dispatch was serial; [parallel construction](MAX-AAAS-FACTORY-PARALLEL-CONSTRUCTION-001.md) now overlaps independent native and Web branches, retaining exclusive browser use. The [common boundary](../tools/destination_boundary.py) rechecks authorization and preserves atomic acceptance. No additional scheduler.
 - jobs/index.json links individual workspaces, qualification digests, task outcomes, authorization references, acceptance transactions, runtime stages, package inventory and manifests. Only locally accepted and reconciled files are indexed as output. No file move or second copy is required. Blocked work records a failure, not a delivery manifest.
 - An exclusive claim under the trusted intake store prevents reusing the same execution in a different output root. Never delete it to retry. Pins are local custody assumptions, not authenticated operational receipts. A crash before index publication requires isolation and operator investigation. No index means no consolidated acceptance. Preserve the original records and seek separate authorization for any new attempt.
 - Verification is read-only. It checks the pinned index, job and claim, reconciles intake, recomputes each assessment against the current audit and artifacts and compares the U06 pins. Changed source or aggregate integrity fails the operation. A changed individual branch loses eligibility; preserve its evidence in quarantine. Do not treat a changed review digest as a replacement trusted pin.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Verdict
 

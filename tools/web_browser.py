@@ -28,6 +28,9 @@ def evaluate(js):
 SMOKE = """
 const btn=document.querySelector('button[data-count]');
 const before=btn?.dataset.count;
+const main=document.querySelector('main');
+const box=main?.getBoundingClientRect();
+const visible=!!box && box.width>0 && box.height>0 && main.checkVisibility({opacityProperty:true,visibilityProperty:true});
 if(btn)btn.click();
 const ok=window.factoryReady && !window.factoryErrors.length &&
   document.documentElement.scrollWidth<=innerWidth &&
@@ -35,7 +38,9 @@ const ok=window.factoryReady && !window.factoryErrors.length &&
   document.title && document.documentElement.lang &&
   [...document.querySelectorAll('button')].every(b=>b.innerText.trim()) &&
   (!btn || btn.innerText===btn.dataset.count);
-return {ok:!!ok,interaction:!!btn && before!==btn.dataset.count,width:innerWidth,errors:window.factoryErrors,buttons:document.querySelectorAll('button').length,
+return {ok:!!ok,visible,initialized:window.factoryReady===true,
+        counter_step:!!btn && Number(btn.dataset.count)===Number(before)+1,
+        interaction:!!btn && before!==btn.dataset.count,width:innerWidth,errors:window.factoryErrors,buttons:document.querySelectorAll('button').length,
         load_ms:performance.getEntriesByType('navigation')[0].loadEventEnd,agent:navigator.userAgent};
 """
 

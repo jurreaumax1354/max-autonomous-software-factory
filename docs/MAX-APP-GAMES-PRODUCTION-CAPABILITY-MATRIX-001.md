@@ -36,6 +36,10 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 
 <!-- coderabbit-ai-generated-section:v1:2e5a701cede47058ff5bae0a48215da9e14eb3c8d25925e256c368b73a88bbf8 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:b54b19a566add43b22af9a9a1d429eed21899a26b1bc5554973f419457d68353 -->
+
 | # | Capability | Verdict · maturity | Evidence, missing proof and accountable work |
 |---|---|---|---|
 | 01 | Intake | PASS · locally tested U01 | [Directory and ZIP imports](MAX-APP-GAMES-INTAKE-PLAN-001.md) produce planning records only. L Objective and Submission remain separate. |
@@ -58,9 +62,11 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 | 18 | Performance | PARTIAL · locally tested | L command timing is build telemetry; U06 supports explicit budgets and browser observations; device measurements remain open. |
 | 19 | Integrity and reproducibility | PASS · locally tested for CLI | A and test_archive_ignores_filesystem_metadata. U03 repeated ZIP and manifest digests with fixed intake; U07 repeat for native outputs. |
 | 20 | Destination validation | PARTIAL · cross-process simulation | D and [SIM tests](../tests/test_sim_distribution.py) verify outcome contracts. [U06 coverage](u06-coverage.md) separates package checks from runtime, policy and human qualification. |
-| 21 | Export and delivery | PARTIAL · implemented | [U07](MAX-APP-GAMES-CONSOLIDATED-EXPORT-001.md) indexes five branches under one plan. Local Web/PWA packages only; native outputs and external delivery blocked. |
+| 21 | Export and delivery | PARTIAL · implemented | [U07](MAX-APP-GAMES-CONSOLIDATED-EXPORT-001.md) indexes five branches under one plan. [Parallel review](MAX-AAAS-FACTORY-PARALLEL-CONSTRUCTION-001.md) verifies local Web/PWA package and runtime evidence independently; native outputs and external delivery blocked. |
 | 22 | Gate A | PARTIAL · locally tested | A validates one local product. U07 reconciles per-job acceptance without inferring destination or game qualification. |
 | 23 | Authorized Gate B | PARTIAL · cross-process SIM | [Chain tests](../tests/test_full_chain.py) separate simulation permission. External account and outcome **NOT VERIFIED**. U08 separate authority. |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

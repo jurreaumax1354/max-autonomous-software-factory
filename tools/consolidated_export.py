@@ -4,6 +4,7 @@ from concurrent.futures import CancelledError, ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
+from time import monotonic_ns
 from zipfile import BadZipFile
 
 from factory.quality.universal import NATIVE, WEB
@@ -158,36 +159,54 @@ def run(store, source, root, job, providers, *, optional=(), coordinator=ThreadP
     _publish(claim, _encode({"job_sha256": _digest(job)}), lambda: None)
     root.mkdir(mode=0o700)
     _publish(root / "job.json", _encode(job), lambda: None)
-    pins = {}
     done = set()
-    base = None
-    # Web and PWA share a browser; U02 orders Web before the PWA package dependency.
-    for target, identity in job["branches"].items():
+
+    def dispatch(target, base=None):
+        started = monotonic_ns()
         provider = providers.get(target)
-        candidate = None
+        candidate = fault = pin = None
         try:
+            inputs = files.copy()
             if target in WEB:
                 if target == "web+pwa" and base is None:
                     raise ValueError("Web prerequisite unavailable")
-                candidate = web.branch(root, execution, target, provider, files, done, coordinator,
+                candidate = web.branch(root, execution, target, provider, inputs, done, coordinator,
                                        base, snapshot=snapshot)
             elif target == ios_profile.TARGET:
-                ios.branch(root, execution, provider, files, snapshot, coordinator)
+                ios.branch(root, execution, provider, inputs, snapshot, coordinator)
             else:
-                android.branch(root, execution, target, provider, files, snapshot)
-        except ERRORS:
-            # Read the actual durable outcome below, including failed/cancelled U06 records.
-            candidate = None
-        folder = root / identity
+                android.branch(root, execution, target, provider, inputs, snapshot)
+        except Exception as exc:
+            # Isolate worker errors. Only durable evidence can establish acceptance.
+            fault = type(exc).__name__
+        folder = root / job["branches"][target]
         path = folder / qualification.FILE
         try:
             if not folder.is_symlink() and not path.is_symlink() and path.is_file():
-                pins[target] = digest(path)
-                if target == "web" and candidate is not None:
-                    if _observe(root, execution, target, snapshot, files, pins[target])["local_pass"]:
-                        base = candidate
-        except OSError:
-            pins[target] = None
+                pin = digest(path)
+        except OSError as exc:
+            fault = type(exc).__name__
+        return candidate, pin, {"job": folder.name, "start_ns": started,
+                                "end_ns": monotonic_ns(), "error": fault}
+
+    pins, intervals = {}, {}
+    # Browser and its completed task set are exclusive to the Web → PWA chain.
+    with coordinator(max_workers=4) as pool:
+        futures = {t: pool.submit(dispatch, t) for t in job["branches"] if t != "web+pwa"}
+        if "web" in futures:
+            candidate, pins["web"], intervals["web"] = futures.pop("web").result()
+            if "web+pwa" in job["branches"]:
+                base = None
+                if candidate is not None and _observe(
+                        root, execution, "web", snapshot, files, pins["web"])["local_pass"]:
+                    base = candidate
+                futures["web+pwa"] = pool.submit(dispatch, "web+pwa", base)
+        for target, future in futures.items():
+            _, pins[target], intervals[target] = future.result()
+
+    # Observability only: timings are not inputs to deterministic verdicts.
+    _publish(root / "coordination.json", _encode({"contract": "branch-times/v1",
+             "job_sha256": _digest(job), "intervals": intervals}), lambda: None)
     snapshot, files = _snapshot(store, source, job)
     result = summarize(root, job, pins, snapshot, files)
 

@@ -26,7 +26,13 @@ MAX-APP-GAMES-UNIFIED-PIPELINE-001 · [Inventory](MAX-APP-GAMES-REPOSITORY-CAPAB
 
 <!-- coderabbit-ai-generated-section:v1:7e590706094ee05887a142d298ae76423754bfc1a2f19761945a564af8e2ffcc -->
 
-**Decision:** U07 consolidation works locally; full delivery remains PARTIAL. Next qualify a shared product source with independent native recipes and approved offline workers. Keep U08 separately authorized.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:89d34211b50eb1734ab8a84eab1396be5cf3693b068c50f37505fe3d35ca8689 -->
+
+**Decision:** U07 consolidation works locally; full delivery remains PARTIAL. [Parallel construction](MAX-AAAS-FACTORY-PARALLEL-CONSTRUCTION-001.md) connects runtime and delivery review. Next qualify one shared product source with reviewed native recipes and approved offline workers. Keep U08 separately authorized.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
