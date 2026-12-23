@@ -16,17 +16,25 @@ Basis: [execution report](MAX-APP-GAMES-UNIVERSAL-QUALIFICATION-001.md), [standa
 
 ### Premium requirements
 
-No definitions for U05-P01 through U05-P07 were found in the two checkouts, the U05 brief or staged inputs. These are unresolved references. The numbered UQ rows above are independently evaluated; ordinal position is not evidence of equivalence.
+<!-- coderabbit-ai-generated:v1 -->
 
-| Identifier | U01 | U02 | U03 | U04 | U05 | Required evidence |
-|---|---|---|---|---|---|---|
-| U05-P01 | Not verified | Not verified | Not verified | Not verified | Not verified | Original definition and acceptance test |
-| U05-P02 | Not verified | Not verified | Not verified | Not verified | Not verified | Original definition and acceptance test |
-| U05-P03 | Not verified | Not verified | Not verified | Not verified | Not verified | Original definition and acceptance test |
-| U05-P04 | Not verified | Not verified | Not verified | Not verified | Not verified | Original definition and acceptance test |
-| U05-P05 | Not verified | Not verified | Not verified | Not verified | Not verified | Original definition and acceptance test |
-| U05-P06 | Not verified | Not verified | Not verified | Not verified | Not verified | Original definition and acceptance test |
-| U05-P07 | Not verified | Not verified | Not verified | Not verified | Not verified | Original definition and acceptance test |
+<!-- coderabbit-ai-generated-section:v1:4a0c6170acb37e26376036fc6e268673d119a6b0ec23732ed42f0547ea53aab5 -->
+
+U07 §6 supplies the original names and authoritative mappings previously unavailable to U06. The requirements below use those definitions and the UQ responsibilities; no additional historical acceptance conditions are assumed. [U07 evidence](MAX-APP-GAMES-CONSOLIDATED-EXPORT-001.md) applies to one synthetic micro-app. Mapping alone grants no qualification.
+
+| Original requirement and scope | Universal implementation | Apple | Other destinations | Test and observed evidence | Gap / external dependency |
+|---|---|---|---|---|---|
+| U05-P01 Reproducible Apple Build Environment: capture and compare equivalent build inputs | UQ-01 environment and compare | Xcode, compiler and SDK checks, deployment target and unsigned template pins | U03 browser/tool observations; U04 per-format tool requirements | U06 repeat test observed equal Web and PWA bytes in separate workspaces; U07 recorded missing native tools | Apple NOT VERIFIED: prepared Mac, approved image, SDK versions and two real archive runs |
+| U05-P02 Advanced Quality Gates: select independent product and platform checks | UQ-02 gates, review and lifecycle | Identity, asset and archive checks | Android metadata and layout checks; browser interaction and offline checks | U05 invalid assets and structural fixtures; U07 independent Chromium checks and PWA cancellation | Device, policy, accessibility and complete product suites NOT VERIFIED; QA and owner evidence needed |
+| U05-P03 Software Supply Chain: bind components, assets and provenance | UQ-03 supply and snapshot hashes | Pinned templates and icon evidence | U04 restricted inputs; Web file map and lock inspection | U06 altered lock, version conflicts and missing license tests; U07 source mutation rejected | Transitive component bytes and license rights NOT VERIFIED; owner inventory and independent custody required |
+| U05-P04 Premium Game Manufacturing: Factory-wide gameplay and performance quality | UQ-04 workload profiles, performance budgets and independent human gate | Frame, memory, battery and device evidence required | Browser load and size observations; Android GPU and frame tests pending | U06 budget and game lifecycle tests separate smoke from human evidence. U07 tally interaction only | Premium game NOT VERIFIED on any target: game fixtures, approved thresholds, lab metrics and human playtesting needed |
+| U05-P05 Apple Privacy and Compliance: inventory declarations and Apple-specific obligations | UQ-05 compliance and review flags | Entitlements, privacy manifest presence and required-reason gaps | Android permission checks; Web storage/network declarations | U06 invalid entitlement and permission mismatch tests; U05 template requires owner review | Apple API and SDK declarations, policy currency and legal approval NOT VERIFIED; U01 does not import arbitrary privacy manifests |
+| U05-P06 Deterministic Failure Recovery: preserve transaction truth across failures | UQ-06 reconcile, audit, checkpoint and quarantine | Injected archive and export interruption | Android preflight failures; Web replay and interrupted acceptance | U07 cancelled PWA preserved Web; restart verified same index; missing index failed closed | Native postcommit recovery and distributed cancellation NOT VERIFIED; MII and Governor/custody guarantees pending |
+| U05-P07 Premium Manufacturing Evidence: correlate decisions and proof per attempt | UQ-07 manufacturing-evidence/v1 | U05 blocked record, unsigned archive contract | Separate Play, Direct, Web and PWA records | U07 five independent evidence pins; changed manifest and missing record quarantined affected branch | Native success, hardware, human and operational evidence NOT VERIFIED; owner checkpoints and authorized lab runs required |
+
+Tests: [Apple](../tests/test_ios_production.py), [Android](../tests/test_android_production.py), [Web and PWA](../tests/test_web_production.py), [universal](../tests/test_universal_qualification.py), [consolidated](../tests/test_consolidated_export.py).
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Registration and reuse
 

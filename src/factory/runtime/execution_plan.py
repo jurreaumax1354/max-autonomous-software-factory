@@ -45,7 +45,31 @@ def _tasks(context, targets):
     return tasks
 
 
-def discover(store: Path, product_id: str, checkpoint: str, source: Path, *, chromium=False, android=False, ios=False):
+def _combined(request, snapshot, files, engine, host, registry):
+    """Resolve only selected profiles. Keep the full request in the enclosing plan."""
+    from factory.runtime import ios_profile
+    from factory.quality.universal import WEB
+
+    targets = set(request["targets"])
+    if request["rights_reference"] != "fixture-only" or targets - (WEB | android_profile.OUTPUTS.keys() | {ios_profile.TARGET}):
+        raise ValueError("unsupported consolidated scope")
+    branches = {t: registry_api.resolve(registry, engine, t, host, chromium=True)
+                for t in sorted(targets & WEB)}
+    android = sorted(targets & android_profile.OUTPUTS.keys())
+    if android:
+        branches.update(android_profile.resolve_android(dict(request, targets=android), snapshot, files, engine, host))
+        # U04 signs even its synthetic success path. U07 cannot create signing credentials.
+        for target in android:
+            branches[target]["blockers"].append("U07 signing not authorized")
+            branches[target]["recipe"] = None
+    if ios_profile.TARGET in targets:
+        apple = dict(request, targets=[ios_profile.TARGET])
+        branches.update(ios_profile.resolve(apple, snapshot, files, engine, host))
+    return branches, _digest([registry_api.CHROMIUM_PIN, android_profile.PIN, ios_profile.PIN])
+
+
+def discover(store: Path, product_id: str, checkpoint: str, source: Path, *,
+             chromium=False, android=False, ios=False, consolidated=False):
     record = reconcile(store, product_id, checkpoint)
     plan = record["plan"]
     intake = plan["intake"]
@@ -54,14 +78,16 @@ def discover(store: Path, product_id: str, checkpoint: str, source: Path, *, chr
         raise ValueError("source differs from pinned intake")
     request = intake["request"]
     engine = detect(snapshot, files, request.get("engine", []))
-    registry = registry_api.catalog(chromium=True) if chromium else registry_api.catalog()
+    registry = registry_api.catalog(chromium=True) if chromium or consolidated else registry_api.catalog()
     host = probe()
-    if chromium:
+    if chromium or consolidated:
         present = os.access("/usr/local/bin/coderabbit-agent-browser", os.X_OK)
         host["tools"]["shared-chromium-cli"] = {"status": "READY" if present else "MISSING"}
-    if sum((ios, android, chromium)) > 1:
+    if sum((ios, android, chromium, consolidated)) > 1:
         raise ValueError("conflicting planning profiles")
-    if ios:
+    if consolidated:
+        branches, pin = _combined(request, snapshot, files, engine, host, registry)
+    elif ios:
         from factory.runtime import ios_profile
         branches = ios_profile.resolve(request, snapshot, files, engine, host)
         pin = ios_profile.PIN
@@ -82,6 +108,9 @@ def discover(store: Path, product_id: str, checkpoint: str, source: Path, *, chr
         "blockers": plan["blockers"], "execution_authorized": False,
         "recovery": "isolate failed branch and dependents; reconcile and reauthorize a new attempt",
     }
+    if consolidated:
+        body["intake_id"] = plan["intake_id"]
+        body["profile"] = "consolidated-export/v1"
     body["tasks"] = _tasks(_digest(body), plan["destinations"])
     digest = _digest(body)
     job = JobId(plan["job"]["id"])

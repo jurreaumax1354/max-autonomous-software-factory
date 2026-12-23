@@ -30,11 +30,23 @@ FACTORY_U03_PREVIEW=1 PYTHONPATH=src python3 -m unittest discover -s tests -p "t
 
 - [U06](../tests/test_universal_qualification.py): 12 passed. Includes separate artifact and manifest corruption, source and lock mutation, cancellation, missing records, replay, destination isolation, review scope, conflicting dependencies, privacy and signing checks. Host-blocker unit tests use controlled missing paths; destination run used actual probes.
 - [U03](../tests/test_web_production.py): 12 passed including real shared Chromium, revocation, interrupted acceptance and offline behavior. [U04](../tests/test_android_production.py): 13 passed, one SDK skip. [U05](../tests/test_ios_production.py): 18 passed, one Xcode skip. **55 passed, 2 skipped, zero failures.** Unchanged U01 and U02 results (19 and 18) reused, excluded from fresh counts.
-- Criteria 1–3, 9–11 and 14–20 demonstrated within the local scope; 4–8 are bounded to observed inventory, supported dependency formats, configurable gates and budgets. No missing measurement receives a pass. Criteria 12–13 distinguish runtime and human playability; native execution, positive human evidence and destination certification remain unverified. The seven premium definitions are outstanding.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c8d5c400a08fe9490003bc2fcd2ba85ad5d874b6a6e253713892ebf078e8c1cb -->
+
+- Criteria 1–3, 9–11 and 14–20 demonstrated within the local scope; 4–8 are bounded to observed inventory, supported dependency formats, configurable gates and budgets. No missing measurement receives a pass. Criteria 12–13 distinguish runtime and human playability; native execution, positive human evidence and destination certification remain unverified. The subsequent U07 directive resolves the seven definitions; see the [corrected coverage matrix](u06-coverage.md).
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Owner and dependency register
 
-1. MAX-STANDARDS, product and QA owners: supply the premium definitions, current policy checks, profile thresholds, human observations, lab results, declarations and license decisions. No legal conclusions from automated inventory.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:079bab66e82b910644d4e1ed2f270a3ebb4bb8b18128945da05f618b359eef7f -->
+
+1. MAX-STANDARDS, product and QA owners: supply current policy checks, profile thresholds, human observations, lab results, declarations and license decisions. No legal conclusions from automated inventory.
+
+<!-- /coderabbit-ai-generated:v1 -->
 2. MAX-BRIDGE and environment owners: qualify [Android](u04-execution-report.md) and [iOS](u05-execution-report.md) toolchains, device installation, upgrade and runtime evidence. Desktop remains future work.
 3. MII owns execution coordination; [existing seam](u03-mii-factory-contract.md) remains local. Portal max-core/runtime/index.ts Scheduler.schedule/advance is in memory; max-core/docs/RuntimeSlice.md excludes scheduler jobs from restore. No approved MII worker binding, cancellation lease or persistent checkpoint service identified. MAX-CORE remains shared infrastructure.
 4. Factory owns acceptance and independent record reconciliation. Governor retains authorization. [Local atomic acceptance](atomic-authorization-acceptance-001.md) unchanged; distributed freshness remains PARTIAL pending Governor and custody conditional commit or authoritative receipt. No change to disabled nonproduction settings.

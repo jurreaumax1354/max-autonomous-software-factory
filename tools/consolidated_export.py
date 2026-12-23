@@ -1,0 +1,253 @@
+"""Single intake, local synthetic manufacturing only. No publication or signing."""
+import argparse
+from concurrent.futures import CancelledError, ThreadPoolExecutor
+import json
+from pathlib import Path
+import subprocess
+from zipfile import BadZipFile
+
+from factory.quality.universal import NATIVE, WEB
+from factory.runtime import android_profile, ios_profile, product_intake, qualification
+from factory.runtime.acceptance import _encode, _hash, _publish
+from factory.runtime.execution_plan import discover
+from factory.runtime.local import digest
+from factory.runtime.product_intake import _digest
+from factory.runtime.sim_distribution import strict_json
+from factory.runtime.source_snapshot import inspect_with_contents
+from tools import android_production as android, ios_production as ios, web_production as web
+from tools.bemax_factory_fixture import SyntheticProvider
+
+CONTRACT = "consolidated-export/v1"
+ERRORS = (ValueError, KeyError, TypeError, OSError, BadZipFile, CancelledError,
+          subprocess.SubprocessError, RecursionError)
+
+
+def branch_id(pin, target):
+    if target in WEB:
+        return web.job_id(pin, target)
+    if target == ios_profile.TARGET:
+        return ios.job_id(pin)
+    return android.job_id(pin, target)
+
+
+def prepare(store, product, checkpoint, source, optional=()):
+    execution = discover(store, product, checkpoint, source, consolidated=True)
+    plan = execution["plan"]
+    targets = set(plan["destinations"])
+    if not set(optional) < targets or len(set(optional)) != len(optional):
+        raise ValueError("need distinct optional targets and at least one required target")
+    return {"contract": CONTRACT, "synthetic": True, "execution": execution,
+            "required": sorted(targets - set(optional)), "optional": sorted(optional),
+            "branches": {t: branch_id(execution["sha256"], t) for t in sorted(targets)},
+            "native_planning_targets": list(NATIVE), "delivery_authorized": False}
+
+
+def verdict(required, rows):
+    """Local acceptance is progress, never sufficient for COMPLETE."""
+    if not required or set(required) - rows.keys() or any(r.get("delivery_accepted") for r in rows.values()):
+        return "REJECTED"
+    states = []
+    for target in required:
+        row = rows[target]
+        if row["status"] == "COMPLETE":
+            if not (row.get("local_pass") and row.get("qualification_sha256")
+                    and row.get("manifest_sha256") and row.get("artifact_sha256")
+                    and row.get("transaction") and row.get("disposition") == "LOCAL_ONLY"
+                    and all(row.get("stages", {}).get(k) is True for k in
+                            ("destination_qualified", "runtime_smoke", "integrity_verified", "local_acceptance"))):
+                return "REJECTED"
+        states.append(row["status"])
+    if set(states) == {"COMPLETE"}:
+        return "COMPLETE"
+    if any(r.get("local_pass") for r in rows.values()):
+        return "PARTIAL"
+    return next((s for s in ("REJECTED", "QUARANTINED", "FAILED", "BLOCKED") if s in states), "BLOCKED")
+
+
+def _observe(root, execution, target, snapshot, files, pin):
+    """Rebuild the U06 assessment from original evidence, never from runner success flags."""
+    plan = execution["plan"]
+    descriptor = plan["destinations"][target]
+    job = branch_id(execution["sha256"], target)
+    folder = root / job
+    row = {"job": job, "target": target, "workspace": job, "adapter": descriptor["adapter"],
+           "recipe": descriptor.get("recipe"), "tool_paths": descriptor.get("tool_paths"),
+           "blockers": descriptor.get("blockers", []) + descriptor.get("tool_gaps", []),
+           "evidence": job + "/" + qualification.FILE, "toolchain": descriptor.get("toolchain"),
+           "manifest": None,
+           "qualification_sha256": pin, "local_pass": False, "status": "QUARANTINED",
+           "artifact": None, "manifest_sha256": None, "artifact_sha256": None,
+           "delivery_accepted": False}
+    try:
+        path = folder / qualification.FILE
+        if not pin or folder.is_symlink() or path.is_symlink() or digest(path) != pin:
+            raise ValueError("missing or changed qualification")
+        record = qualification.assess(folder, execution, target, snapshot, files)
+        if _digest(record) != pin:
+            raise ValueError("branch evidence differs from checkpoint")
+        row.update({k: record[k] for k in ("stages", "transaction", "authorization", "acceptance_state",
+                   "checkpoints", "failures", "signing", "quality_gates", "evidence_sha256", "disposition")})
+        actions = record["authorization"]
+        if not actions or any(d["allowed"] is not True for d in actions):
+            row["status"] = "REJECTED"
+        elif record["disposition"] == "LOCAL_ONLY":
+            stages = record["stages"]
+            if not all(stages[k] for k in ("local_acceptance", "manufactured", "package_generated",
+                                            "integrity_verified", "validation_completed")):
+                raise ValueError("incomplete stage evidence")
+            if target in WEB and not stages["runtime_smoke"]:
+                raise ValueError("missing browser smoke")
+            if target == "web+pwa" and not stages["update_recovery"]:
+                raise ValueError("missing update evidence")
+            manifest = strict_json((folder / "manifest.json").read_bytes())
+            row.update(local_pass=True, status="PARTIAL", artifact=qualification.ARTIFACT[target],
+                       manifest=job + "/manifest.json",
+                       inventory=manifest["inventory"], manifest_sha256=record["manifest_sha256"],
+                       artifact_sha256=record["artifact_sha256"])
+            if (stages["destination_qualified"] and stages["runtime_smoke"]
+                    and (plan["product"]["product_type"] != "game" or stages["playability"] is True)):
+                row["status"] = "COMPLETE"
+        elif record["acceptance_state"] == "UNACCEPTED" and not record["artifact_sha256"]:
+            row["status"] = "FAILED" if descriptor.get("recipe") and not descriptor.get("tool_gaps") else "BLOCKED"
+    except ERRORS as exc:
+        row["fault"] = type(exc).__name__
+    return row
+
+
+def summarize(root, job, pins, snapshot, files):
+    execution = job["execution"]
+    plan = execution["plan"]
+    rows = {t: _observe(root, execution, t, snapshot, files, pins.get(t)) for t in job["branches"]}
+    for target, row in rows.items():
+        row["required"] = target in job["required"]
+    return {"contract": CONTRACT, "job_sha256": _digest(job), "synthetic": True,
+            "product": plan["product"]["product_id"], "version": plan["product"]["product_version"],
+            "repository": plan["product"]["repository"], "intake_id": plan["intake_id"],
+            "checkpoint": plan["checkpoint"], "source_sha256": plan["source_sha256"],
+            "production_plan_sha256": plan["production_plan_sha256"], "execution_sha256": execution["sha256"],
+            "required": job["required"], "optional": job["optional"], "branches": rows,
+            "verdict": verdict(job["required"], rows), "delivery_accepted": False, "gate_b_ext": "BLOCKED"}
+
+
+def _snapshot(store, source, job):
+    plan = job["execution"]["plan"]
+    record = product_intake.reconcile(store, plan["product"]["product_id"], plan["checkpoint"])
+    snapshot, files = inspect_with_contents(source)
+    if (snapshot != record["plan"]["intake"]["snapshot"] or record["plan_sha256"] != plan["production_plan_sha256"]
+            or _digest(snapshot["files"]) != plan["source_sha256"]):
+        raise ValueError("changed source or intake")
+    return snapshot, files
+
+
+def run(store, source, root, job, providers, *, optional=(), coordinator=ThreadPoolExecutor):
+    """Operator scope is separate from supplied plan bytes. One exclusive attempt root."""
+    plan = job["execution"]["plan"]
+    expected = prepare(store, plan["product"]["product_id"], plan["checkpoint"], source, optional)
+    if _encode(expected) != _encode(job) or set(providers) - job["branches"].keys():
+        raise ValueError("plan or selection mismatch")
+    if any(root.resolve().is_relative_to(p.resolve()) for p in (source, store)):
+        raise ValueError("output overlaps input")
+    job = expected
+    snapshot, files = _snapshot(store, source, job)
+    execution = job["execution"]
+    if root.exists():
+        raise FileExistsError(root)
+    # One durable claim per execution digest within the trusted intake store,
+    # including across different output paths. Never retry an uncertain attempt.
+    claim = store / (".u07-" + execution["sha256"])
+    _publish(claim, _encode({"job_sha256": _digest(job)}), lambda: None)
+    root.mkdir(mode=0o700)
+    _publish(root / "job.json", _encode(job), lambda: None)
+    pins = {}
+    done = set()
+    base = None
+    # Web and PWA share a browser; U02 orders Web before the PWA package dependency.
+    for target, identity in job["branches"].items():
+        provider = providers.get(target)
+        candidate = None
+        try:
+            if target in WEB:
+                if target == "web+pwa" and base is None:
+                    raise ValueError("Web prerequisite unavailable")
+                candidate = web.branch(root, execution, target, provider, files, done, coordinator,
+                                       base, snapshot=snapshot)
+            elif target == ios_profile.TARGET:
+                ios.branch(root, execution, provider, files, snapshot, coordinator)
+            else:
+                android.branch(root, execution, target, provider, files, snapshot)
+        except ERRORS:
+            # Read the actual durable outcome below, including failed/cancelled U06 records.
+            candidate = None
+        folder = root / identity
+        path = folder / qualification.FILE
+        try:
+            if not folder.is_symlink() and not path.is_symlink() and path.is_file():
+                pins[target] = digest(path)
+                if target == "web" and candidate is not None:
+                    if _observe(root, execution, target, snapshot, files, pins[target])["local_pass"]:
+                        base = candidate
+        except OSError:
+            pins[target] = None
+    snapshot, files = _snapshot(store, source, job)
+    result = summarize(root, job, pins, snapshot, files)
+
+    def guard():
+        if digest(root / "job.json") != _digest(job) or summarize(root, job, pins, *_snapshot(store, source, job)) != result:
+            raise ValueError("evidence changed before index commit")
+
+    _publish(root / "index.json", _encode(result), guard)
+    return result
+
+
+def reconcile(store, source, root, checkpoint):
+    """Read only. A changed branch loses its verdict; never mint a new acceptance."""
+    if (root / "index.json").is_symlink() or (root / "job.json").is_symlink():
+        raise ValueError("unsafe consolidated records")
+    raw = (root / "index.json").read_bytes()
+    if _hash(raw) != checkpoint or root.is_symlink():
+        raise ValueError("untrusted consolidated index")
+    prior = strict_json(raw)
+    job = strict_json((root / "job.json").read_bytes())
+    if prior["job_sha256"] != _digest(job) or job["contract"] != CONTRACT:
+        raise ValueError("untrusted consolidated job")
+    claim = store / (".u07-" + job["execution"]["sha256"])
+    if claim.is_symlink() or claim.read_bytes() != _encode({"job_sha256": _digest(job)}):
+        raise ValueError("unmatched execution claim")
+    pins = {t: row["qualification_sha256"] for t, row in prior["branches"].items()}
+    current = summarize(root, job, pins, *_snapshot(store, source, job))
+    if (prior["verdict"] != verdict(job["required"], prior["branches"])
+            or prior["delivery_accepted"] is not False or prior["required"] != job["required"]):
+        raise ValueError("invalid prior verdict")
+    if current != prior and all(row.get("fault") is None for row in current["branches"].values()):
+        raise ValueError("inconsistent consolidated verdict")
+    return current
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("store", type=Path)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("output", type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--synthetic-request", type=Path)
+    mode.add_argument("--verify", metavar="INDEX_SHA256")
+    parser.add_argument("--optional", action="append", default=[])
+    args = parser.parse_args()
+    if args.verify:
+        result = reconcile(args.store, args.source, args.output, args.verify)
+    else:
+        request = strict_json(args.synthetic_request.read_bytes())
+        if request.get("rights_reference") != "fixture-only":
+            parser.error("synthetic fixture required")
+        intake = product_intake.register(args.store, args.source, request)
+        job = prepare(args.store, request["product_id"], intake["audit_sha256"], args.source, args.optional)
+        providers = {t: SyntheticProvider(args.output, job=j, project=request["project_id"])
+                     for t, j in job["branches"].items()}
+        result = run(args.store, args.source, args.output, job, providers, optional=args.optional)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    print("Result digest:", _digest(result))
+    raise SystemExit(0 if result["verdict"] == "COMPLETE" else 1)
+
+
+if __name__ == "__main__":
+    main()

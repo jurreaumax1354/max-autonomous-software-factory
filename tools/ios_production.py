@@ -34,6 +34,12 @@ def run(store, product, checkpoint, source, pinned, output, provider, coordinato
     snapshot, files = inspect_with_contents(source)
     if _digest(snapshot["files"]) != plan["source_sha256"]:
         raise ValueError("source changed")
+    return branch(output, execution, provider, files, snapshot, coordinator)
+
+
+def branch(output, execution, provider, files, snapshot, coordinator=ThreadPoolExecutor):
+    plan = execution["plan"]
+    product = plan["product"]["product_id"]
     profile = plan["destinations"][TARGET]
     job = job_id(execution["sha256"])
     root = output / job
