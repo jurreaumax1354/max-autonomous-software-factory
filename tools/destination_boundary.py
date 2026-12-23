@@ -9,6 +9,7 @@ from factory.runtime.authorization import AuthorizationRequest, check_provider
 from factory.runtime import acceptance
 from factory.runtime.acceptance import _encode, _hash, _publish
 from factory.runtime.local import PRINCIPALS, digest
+from factory.runtime.source_snapshot import inspect_source
 from tools.bemax_factory_fixture import SyntheticProvider
 
 
@@ -42,6 +43,13 @@ def open_boundary(root, execution, target, provider, done, profile):
         head.update(line)
 
     def guard():
+        plan = execution["plan"]
+        if (plan.get("common_source", {}).get("classification") == "CROSS_PLATFORM_SUPPORTED"
+                and tasks["prepare"]["id"] in done):
+            prepared = inspect_source(root / "prepared")
+            actual = {item["path"]: item["sha256"] for item in prepared["files"]}
+            if actual != plan["common_source"]["projects"][target]["inventory"]:
+                raise ValueError("prepared source changed")
         if fence.generation != generation or digest(audit) != head.hexdigest():
             raise ValueError("authority or audit changed")
 

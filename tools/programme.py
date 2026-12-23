@@ -7,6 +7,7 @@ from pathlib import Path
 from factory.quality.programme import runtime_stages
 from factory.runtime.distribution import DistributionScope, evaluate_distribution
 from factory.runtime.native_capability import inventory
+from factory.runtime import ios_profile
 from factory.runtime.product_intake import _digest
 from factory.runtime.acceptance import _hash
 from factory.runtime.sim_distribution import strict_json
@@ -18,8 +19,9 @@ def _handoff(index, row):
     reason = "no_accepted_package"
     if row["local_pass"]:
         target = row["target"]
+        version = ios_profile.PROFILE if target == ios_profile.TARGET else row["adapter"]["version"]
         scope = DistributionScope(row["job"], index["product"], index["version"],
-                                  index["execution_sha256"], target, row["adapter"]["version"],
+                                  index["execution_sha256"], target, version,
                                   target, row["artifact_sha256"])
         reason = evaluate_distribution(scope).reason
     return {"candidate": asdict(scope) if scope else None,

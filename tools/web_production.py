@@ -22,6 +22,7 @@ from factory.runtime.source_snapshot import inspect_with_contents
 from factory.runtime.web_package import PROFILE, inventory, pwa_files, verify_package, web_files
 from tools.bemax_factory_fixture import SyntheticProvider
 from tools.web_browser import chromium
+from factory.runtime.common_source import prepare
 from tools.destination_boundary import open_boundary
 
 # The child has no product directory on its import path. Inputs are data only.
@@ -67,12 +68,14 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
     info = plan["destinations"][target]
     if not info["recipe"] or info["recipe"]["engine"] != "static-web":
         raise ValueError("no resolved static recipe")
+    original = source
     record, permit, finish, commit = open_boundary(root, execution, target, provider, done, PROFILE)
     try:
         if target == "web":
             permit("validate-inputs", "inventory")
             finish("validate-inputs")
         permit("prepare", "initialize")
+        source = prepare(plan, target, source, root, record)
         finish("prepare")
         permit("build", "build")
         name = product["product_name"]
@@ -115,7 +118,7 @@ def branch(output, execution, target, provider, source, done, coordinator, base=
         raise
     finally:
         if snapshot is not None:
-            retain(root, execution, target, snapshot, source)
+            retain(root, execution, target, snapshot, original)
 
 def run(store, product, checkpoint, source, pinned, output, providers, coordinator=ThreadPoolExecutor):
     """Factory owns the verified graph; the replaceable host receives eligible branches."""

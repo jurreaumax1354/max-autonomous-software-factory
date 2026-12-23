@@ -30,7 +30,13 @@ MAX-APP-GAMES-UNIFIED-PIPELINE-001 · [Inventory](MAX-APP-GAMES-REPOSITORY-CAPAB
 
 <!-- coderabbit-ai-generated-section:v1:89d34211b50eb1734ab8a84eab1396be5cf3693b068c50f37505fe3d35ca8689 -->
 
-**Decision:** U07 consolidation works locally; full delivery remains PARTIAL. [Parallel construction](MAX-AAAS-FACTORY-PARALLEL-CONSTRUCTION-001.md) connects runtime and delivery review. Next qualify one shared product source with reviewed native recipes and approved offline workers. Keep U08 separately authorized.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:a3878f45cc28f01bf686c38d0e30cdcc52101141fdb6647c91ccde22e4456b7f -->
+
+**Decision:** U07 consolidation works locally; full delivery remains PARTIAL. [Parallel construction](MAX-AAAS-FACTORY-PARALLEL-CONSTRUCTION-001.md) connects runtime and delivery review. [Common source](MAX-APP-GAMES-COMMON-SOURCE-NATIVE-QUALIFICATION-001.md) now prepares Java and UIKit projects from one synthetic description. Next compile on approved offline workers, verify unsigned candidates twice, then qualify authorized installations separately. Keep U08 separately authorized.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

@@ -17,6 +17,7 @@ from factory.runtime.product_intake import _digest
 from factory.runtime.qualification import retain
 from factory.runtime.source_snapshot import inspect_with_contents
 from tools.bemax_factory_fixture import SyntheticProvider
+from factory.runtime.common_source import prepare, projected_inputs
 from tools.destination_boundary import open_boundary
 
 
@@ -55,17 +56,19 @@ def branch(output, execution, provider, files, snapshot, coordinator=ThreadPoolE
         if profile["blockers"]:
             raise ValueError("; ".join(profile["blockers"]))
         request = plan["product"]
+        inputs = projected_inputs(files, request, TARGET)
         with coordinator(max_workers=2) as pool:
-            icon = pool.submit(inspect_icon, files["icon.png"])
-            config = pool.submit(metadata, files, request["product_version"])
+            icon = pool.submit(inspect_icon, inputs["icon.png"])
+            config = pool.submit(metadata, inputs, request["product_version"])
             identity, icon_hash = config.result(), icon.result()
         status.update(metadata=identity, icon_sha256=icon_hash)
         record("inventory", metadata=identity, icon_sha256=icon_hash)
         finish("validate-inputs")
         permit("prepare", "initialize")
+        inputs = prepare(plan, TARGET, files, root, record)
         if profile["tool_gaps"]:
             raise ValueError("; ".join(profile["tool_gaps"]))
-        sdk.prepare(root, files, profile["recipe"], identity)
+        sdk.prepare(root, inputs, profile["recipe"], identity)
         finish("prepare")
         permit("build", "build")
         binary = sdk.archive(root, identity, record)

@@ -5,6 +5,7 @@ from zipfile import BadZipFile
 
 from factory.quality.provenance import compliance, environment, supply
 from factory.quality.universal import WEB, browser_checks, gates, lifecycle, performance
+from factory.runtime.common_source import projected_inputs
 from factory.runtime import acceptance, android_profile, ios_profile, web_package
 from factory.runtime.acceptance import _encode, _hash, _publish
 from factory.runtime.local import digest
@@ -27,6 +28,11 @@ def hashes(root, target):
             raise ValueError("unsafe evidence")
         if path.exists():
             records[name] = digest(path)
+    prepared = root / "prepared"
+    if prepared.is_symlink():
+        raise ValueError("unsafe project")
+    if prepared.exists():
+        records.update({"prepared/" + f["path"]: f["sha256"] for f in inspect_source(prepared)["files"]})
     return records
 
 
@@ -82,6 +88,16 @@ def assess(root, execution, target, snapshot, files):
                          or e["target"] != target for e in events):
         raise ValueError("uncorrelated audit")
     sbom = supply(snapshot, files, product)
+    if "counter.json" in files:
+        files = projected_inputs(files, product, target)
+        project = plan["common_source"]["projects"][target]
+        projections = [e["descriptor_sha256"] for e in events if e["event"] == "projection"]
+        if projections or (root / "prepared").exists() or (root / "acceptance.json").exists():
+            actual = {k.removeprefix("prepared/"): v for k, v in records.items() if k.startswith("prepared/")}
+            if (projections != [_digest(project)] or actual != project["inventory"]
+                    or actual != web_package.inventory(files)):
+                raise ValueError("unbound prepared project")
+            sbom["projection"] = project
     env = environment(plan, target, sbom)
     engine = (plan["engine"]["selected"] or {}).get("family")
     checks = gates(product, engine, target)

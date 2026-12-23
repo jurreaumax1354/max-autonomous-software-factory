@@ -112,7 +112,7 @@ def descriptors():
 PIN = '8b74dce5e061ba0a6e05619bdb72518732d5f76ab45826366209d5015fd763da'
 
 
-def resolve_android(request, snapshot, files, detection, host):
+def resolve_android(request, snapshot, files, detection, host, *, unsigned=False):
     registry = descriptors()
     if _digest(registry) != PIN:
         raise ValueError("Android catalog integrity failure")
@@ -136,6 +136,10 @@ def resolve_android(request, snapshot, files, detection, host):
     branches = {}
     for target in request["targets"]:
         descriptor = registry[target]
+        if unsigned:
+            recipe = descriptor["recipe"]
+            recipe.update(signing=Signing.UNSIGNED, id=recipe["id"] + "/unsigned",
+                          requires=[n for n in recipe["requires"] if n not in ("keytool", "apksigner", "jarsigner")])
         missing = [name for name in descriptor["recipe"]["requires"] if not paths[name]]
         reasons = gaps + ["missing: " + name for name in missing]
         if not host["disk_1gib"] or host["os"] != "Linux":

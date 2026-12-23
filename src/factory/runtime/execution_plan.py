@@ -53,18 +53,36 @@ def _combined(request, snapshot, files, engine, host, registry):
     targets = set(request["targets"])
     if request["rights_reference"] != "fixture-only" or targets - (WEB | android_profile.OUTPUTS.keys() | {ios_profile.TARGET}):
         raise ValueError("unsupported consolidated scope")
-    branches = {t: registry_api.resolve(registry, engine, t, host, chromium=True)
+    from factory.runtime.common_source import projected_inputs, specification
+    from factory.runtime.source_snapshot import _describe
+
+    counter = specification(files, request) if "counter.json" in files else None
+
+    def projection(target):
+        if not counter:
+            return snapshot, files, engine
+        inputs = projected_inputs(files, request, target)
+        view = _describe(inputs)
+        return view, inputs, detect(view, inputs, [])
+
+    branches = {t: registry_api.resolve(registry, projection(t)[2], t, host, chromium=True)
                 for t in sorted(targets & WEB)}
     android = sorted(targets & android_profile.OUTPUTS.keys())
     if android:
-        branches.update(android_profile.resolve_android(dict(request, targets=android), snapshot, files, engine, host))
-        # U04 signs even its synthetic success path. U07 cannot create signing credentials.
+        narrow = dict(request, targets=android)
+        if counter:
+            narrow.pop("engine", None)
+        branches.update(android_profile.resolve_android(narrow, *projection(android[0]), host, unsigned=bool(counter)))
+        # Only the reviewed projection may compile to a quarantined unsigned candidate.
         for target in android:
-            branches[target]["blockers"].append("U07 signing not authorized")
-            branches[target]["recipe"] = None
+            branch = branches[target]
+            if not counter:
+                branch["blockers"].append("U07 signing not authorized")
+                branch["recipe"] = None
     if ios_profile.TARGET in targets:
         apple = dict(request, targets=[ios_profile.TARGET])
-        branches.update(ios_profile.resolve(apple, snapshot, files, engine, host))
+        branches.update(ios_profile.resolve(apple, *projection(ios_profile.TARGET), host,
+                                            counter_label=counter["label"] if counter else None))
     return branches, _digest([registry_api.CHROMIUM_PIN, android_profile.PIN, ios_profile.PIN])
 
 
@@ -111,6 +129,8 @@ def discover(store: Path, product_id: str, checkpoint: str, source: Path, *,
     if consolidated:
         body["intake_id"] = plan["intake_id"]
         body["profile"] = "consolidated-export/v1"
+        from factory.runtime.common_source import describe
+        body["common_source"] = describe(body, files)
     body["tasks"] = _tasks(_digest(body), plan["destinations"])
     digest = _digest(body)
     job = JobId(plan["job"]["id"])

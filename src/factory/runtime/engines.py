@@ -7,6 +7,7 @@ from factory.runtime.sim_distribution import strict_json
 
 # Recognizers are independent: multiple primary engines block automatic selection.
 ENGINES = {
+    "counter": "counter/v1",
     "static-web": "static HTML", "react-vite": "npm/Vite", "flutter": "Flutter/Dart",
     "android": "Gradle", "ios": "Xcode", "unity": "Unity Editor",
     "unreal": "Unreal Build Tool", "godot": "Godot",
@@ -29,6 +30,10 @@ def detect(snapshot, files, declared):
     def text(name):
         return files.get(name, b"").decode()
 
+    if snapshot["build_system_hint"] == "counter":
+        if strict_json(files["counter.json"]).get("contract") != "counter/v1":
+            raise ValueError("unknown counter version")
+        add("counter", ["counter.json"], "1")
     if "package.json" in files:
         names = set().union(*dependencies.values())
         if {"react", "vite"} <= names:

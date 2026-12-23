@@ -1,6 +1,7 @@
 """U05 narrow synthetic archive profile over the unmodified U02 plan."""
 from enum import StrEnum
 import os
+import plistlib
 from pathlib import Path
 import re
 import struct
@@ -80,6 +81,37 @@ def metadata(files, version):
     return config
 
 
+def installed_xcode(applications=Path("/Applications")):
+    """Newest numeric release candidate with a device SDK for this deployment floor.
+
+    Discovery does not authorize running an alternative installation.
+    """
+    candidates = []
+    for app in sorted(applications.glob("Xcode*.app")):
+        if app.is_symlink() or not re.fullmatch(r"Xcode(?:[-_ ]?[0-9.]+)?\.app", app.name):
+            continue
+        developer = app / "Contents/Developer"
+        sdk = developer / "Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk"
+        try:
+            info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+            version = info["CFBundleShortVersionString"]
+            settings = plistlib.loads((sdk / "SDKSettings.plist").read_bytes())
+            sdk_version = settings["Version"]
+            if (info["CFBundleIdentifier"] != "com.apple.dt.Xcode"
+                    or not all(re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,3}){0,2}", value)
+                               for value in (version, sdk_version))
+                    or int(sdk_version.split(".")[0]) < 16
+                    or not os.access(developer / "usr/bin/xcodebuild", os.X_OK)):
+                continue
+            candidates.append((tuple(map(int, version.split("."))), str(developer), version, sdk_version))
+        except (KeyError, OSError, ValueError, TypeError, plistlib.InvalidFileException):
+            continue
+    if candidates:
+        _, path, version, sdk_version = max(candidates)
+        return {"developer": path, "version": version, "sdk": sdk_version, "stability_verified": False}
+    return None
+
+
 def tools(host, source):
     missing = []
     if host["os"] != "Darwin":
@@ -96,7 +128,42 @@ def tools(host, source):
     return missing
 
 
-def resolve(request, snapshot, files, engine, host):
+def counter_source(name, label):
+    """Extend only the reviewed UIKit app delegate with a bounded control."""
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9 ]{0,31}", label):
+        raise ValueError("invalid counter label")
+    if name == "Fixture.swift":
+        insert = f"""let button = UIButton(type: .system)
+        button.frame = w.bounds
+        button.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        button.setTitleColor(.white, for: .normal)
+        button.setTitle("{label}", for: .normal)
+        button.addTarget(self, action: #selector(tap(_:)), for: .touchUpInside)
+        w.rootViewController?.view.addSubview(button)
+        window = w"""
+        return SOURCES[name].replace(b"window = w", insert.encode()).replace(
+            b"var window:", b"""var count = 0
+    @objc func tap(_ button: UIButton) {
+        count += 1
+        button.setTitle(String(count), for: .normal)
+    }
+    var window:""")
+    insert = f"""UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    button.frame = self.window.bounds;
+    button.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    [button setTitle:@"{label}" forState:UIControlStateNormal];
+    [button addTarget:self action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside];
+    [self.window.rootViewController.view addSubview:button];
+    [self.window makeKeyAndVisible];"""
+    return SOURCES[name].replace(b"[self.window makeKeyAndVisible];", insert.encode()).replace(
+        b"@implementation App", b"""@implementation App { long count; }
+- (void)tap:(UIButton *)button {
+    [button setTitle:[NSString stringWithFormat:@"%ld", ++count] forState:UIControlStateNormal];
+}""")
+
+
+def resolve(request, snapshot, files, engine, host, *, counter_label=None):
     if _digest(REGISTRY) != PIN:
         raise ValueError("changed iOS registry")
     if request["targets"] != [TARGET] or request["rights_reference"] != "fixture-only":
@@ -112,11 +179,12 @@ def resolve(request, snapshot, files, engine, host):
         if name in REGISTRY["blocked"]:
             blockers.append(REGISTRY["blocked"][name])
     if (not source or set(files) != {PROJECT, source, "ios.json", "icon.png"}
-            or files[source] != SOURCES[source] or files[PROJECT] != project(source)):
+            or files[source] != (counter_source(source, counter_label) if counter_label else SOURCES[source])
+            or files[PROJECT] != project(source)):
         blockers.append("unreviewed source, dependency, project or workspace")
     if any(request.get(k) for k in ("permissions", "capabilities", "network", "backend", "third_party")):
         blockers.append("unapproved resource or dependency declarations")
     return {TARGET: {"profile": PROFILE, "registry": PIN, "adapter": TARGET,
             "detected": families, "declared": engine["declared"], "dependencies_verified": not blockers,
             "recipe": source if not blockers else None, "blockers": blockers,
-            "tool_gaps": tools(host, source)}}
+            "installed_candidate": installed_xcode(), "tool_gaps": tools(host, source)}}

@@ -18,6 +18,7 @@ from factory.runtime.product_intake import _digest
 from factory.runtime.qualification import retain
 from factory.runtime.source_snapshot import inspect_with_contents
 from tools.bemax_factory_fixture import SyntheticProvider
+from factory.runtime.common_source import prepare
 from tools.destination_boundary import open_boundary
 
 
@@ -30,7 +31,8 @@ def branch(output, execution, target, provider, files, snapshot=None):
     info = plan["destinations"][target]
     job = job_id(execution["sha256"], target)
     root = output / job
-    policy = signing_policy(Signing.TEST)
+    policy = ({"requested": Signing.UNSIGNED, "production_ready": False}
+              if plan.get("profile") == "consolidated-export/v1" else signing_policy(Signing.TEST))
     status = {"job": job, "target": target, "plan": execution["sha256"],
               "signing_policy": policy, "signing": None, "installation": "NOT VERIFIED",
               "upgrade": "NOT VERIFIED", "build_executed": False, "package_validated": False,
@@ -44,18 +46,25 @@ def branch(output, execution, target, provider, files, snapshot=None):
         record("source", digest=plan["source_sha256"], profile=PROFILE, identity=info["identity"])
         finish("validate-inputs")
         permit("prepare", "initialize")
+        inputs = prepare(plan, target, files, root, record)
         if not info["recipe"] or info["blockers"]:
             raise ValueError("; ".join(info["blockers"]) or "no verified recipe")
         sdk = AndroidSDK(root, info["tool_paths"], record)
         finish("prepare")
         permit("build", "build")
-        sdk.compile(files)
+        sdk.compile(inputs)
         status["build_executed"] = True
         finish("build")
         permit("package", "package")
         sdk.package(target)
         record("signing", state=Signing.UNSIGNED)
         permit("package", "package")
+        if plan.get("profile") == "consolidated-export/v1":
+            finish("package")
+            permit("validate", "qualify")
+            inventory = sdk.inspect_unsigned(target, info["identity"])
+            record("unsigned_candidate", inventory=inventory, sha256=digest(root / OUTPUTS[target]))
+            raise ValueError("unsigned candidate quarantined; signing not authorized")
         signing = sdk.test_sign(target)
         status["signing"] = signing
         record("signing", **signing)

@@ -238,6 +238,12 @@ def _describe(files):
         if ext in MEDIA or ext == ".svg" or "assets" in path.parts:
             assets.append(name)
         inventory.append({"path": name, "bytes": len(data), "sha256": sha256(data).hexdigest()})
+    if "counter.json" in files:
+        if set(files) != {"counter.json"} or not isinstance(strict_json(files["counter.json"]), dict):
+            raise ValueError("invalid counter inputs")
+        return {"files": inventory, "languages": ["counter JSON"], "assets": [],
+                "entry_points": ["counter.json"], "manifests": [], "dependencies": {},
+                "framework_hints": ["counter"], "build_system_hint": "counter", "findings": []}
     if not languages - {"CSS"}:
         raise ValueError("no source")
     if "package-lock.json" in files and "package.json" not in files:

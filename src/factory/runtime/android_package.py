@@ -145,7 +145,16 @@ class AndroidSDK:
         path = self.root / name
         if signing["state"] != Signing.TEST or digest(path) != signing["signed_sha256"]:
             raise ValueError("signer or signed bytes changed")
-        inventory = inspect_archive(path, target)
+        return self._inspect(target, identity)
+
+    def inspect_unsigned(self, target, identity):
+        path = self.root / OUTPUTS[target]
+        (self.root / ("unsigned" + path.suffix)).rename(path)
+        return self._inspect(target, identity)
+
+    def _inspect(self, target, identity):
+        name = OUTPUTS[target]
+        inventory = inspect_archive(self.root / name, target)
         if target == PLAY:
             self.bundle("validate", "--bundle=" + name)
             metadata = self.bundle("dump", "manifest", "--bundle=" + name, "--module=base")
