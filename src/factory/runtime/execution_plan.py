@@ -45,7 +45,7 @@ def _tasks(context, targets):
     return tasks
 
 
-def discover(store: Path, product_id: str, checkpoint: str, source: Path, *, chromium=False, android=False):
+def discover(store: Path, product_id: str, checkpoint: str, source: Path, *, chromium=False, android=False, ios=False):
     record = reconcile(store, product_id, checkpoint)
     plan = record["plan"]
     intake = plan["intake"]
@@ -59,9 +59,13 @@ def discover(store: Path, product_id: str, checkpoint: str, source: Path, *, chr
     if chromium:
         present = os.access("/usr/local/bin/coderabbit-agent-browser", os.X_OK)
         host["tools"]["shared-chromium-cli"] = {"status": "READY" if present else "MISSING"}
-    if android:
-        if chromium:
-            raise ValueError("conflicting planning profiles")
+    if sum((ios, android, chromium)) > 1:
+        raise ValueError("conflicting planning profiles")
+    if ios:
+        from factory.runtime import ios_profile
+        branches = ios_profile.resolve(request, snapshot, files, engine, host)
+        pin = ios_profile.PIN
+    elif android:
         branches = android_profile.resolve_android(request, snapshot, files, engine, host)
         pin = android_profile.PIN
     else:
@@ -92,12 +96,13 @@ def main():
     parser.add_argument("product")
     parser.add_argument("checkpoint")
     parser.add_argument("source", type=Path)
+    parser.add_argument("--ios", action="store_true")
     parser.add_argument("--android", action="store_true")
     parser.add_argument("--chromium", action="store_true")
     parser.add_argument("--expect", help="independently retained execution plan digest")
     args = parser.parse_args()
     try:
-        result = discover(args.store, args.product, args.checkpoint, args.source, chromium=args.chromium, android=args.android)
+        result = discover(args.store, args.product, args.checkpoint, args.source, chromium=args.chromium, android=args.android, ios=args.ios)
         if args.expect is not None and args.expect != result["sha256"]:
             parser.error("execution plan changed")
     except (ValueError, KeyError, TypeError, OSError, RecursionError) as exc:

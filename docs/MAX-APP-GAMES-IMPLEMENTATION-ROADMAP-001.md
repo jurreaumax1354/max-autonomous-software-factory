@@ -52,16 +52,22 @@ U01 → U02 → parallel U03, U04 and U05 → U06 evidence closure → U07 conso
 
 <!-- coderabbit-ai-generated-section:v1:9d952971b966f44fc3187594f2cc51907c52eebd34247d87875fb526cf5a8496 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:381f2cabbd0fcf190f6a610a7bf105f70b27b0bcdcff3a967fcf4c92518da95f -->
+
 | Priority / package | Responsible system and dependency | Exit evidence before advancing |
 |---|---|---|
 | P0 · U01 MAX-APP-GAMES-INTAKE-PLAN-001 | [Implemented and locally tested](MAX-APP-GAMES-INTAKE-PLAN-001.md) for bounded exports. Identity and rights remain operator assertions. | Directory/ZIP inventory, lock checks, plan fingerprints and audit reconciliation. No build or signing. Require independent rights review and dependency closure before execution. |
 | P0 · U02 recipe and adapter discovery | [U02 implemented for local planning](MAX-APP-GAMES-ENGINE-ADAPTER-DISCOVERY-001.md): three recipe candidates and five pinned descriptors. Shared registry authority pending. | Host probes and isolated task graph locally tested. No dispatch or publish verb. Review target-specific acceptance compatibility before any release output. |
 | P1 · U03 Web and optional PWA | Web adapter and product team; locked SDK, browser lab | Static profile passed local Chromium checks and independent worker/cache tests. Full engine and device coverage outstanding. |
 | P1 · U04 Android pair | [U04 PARTIAL](u04-execution-report.md): native Java adapters implemented, missing JDK, SDK, signing tools, bundletool and devices | Shared inputs but separate Play AAB and Direct APK, inspected identity, signature and upgrade checks; cross-format substitution fails. |
-| P1 · U05 iOS | Apple adapter owner; approved macOS/Xcode capacity and signing custody | Archive, verified export, device checks, identity and entitlement evidence, no submission. |
+| P1 · U05 iOS | [U05 PARTIAL](u05-execution-report.md): qualify unsigned Swift and Objective-C archives on approved macOS/Xcode; separate signing custody and export implementation | Archive, verified export, device checks, identity and entitlement evidence, no submission. |
 | P1 · U06 destination qualification | MAX-STANDARDS, QA, rights and product owners; each built candidate | Pin policies with effective dates, asset and privacy declarations, measured compatibility, human tests, threshold decisions and independent reports; stale profiles block acceptance. |
 | P1 · U07 aggregate delivery | Factory custody and QA; all required U06 rows | Run the linked acceptance test in two clean roots. Verify exact authorized per-target acceptance, manifest digests, missing-output controls and aggregate result. Repeat with a distinct micro-app before claiming generality. |
 | Later · U08 distribution | Destination owners and Governor; separate AUTH-4 | Authorized outcome correlation and recovery per destination. Never reuse simulated publication as real evidence. |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

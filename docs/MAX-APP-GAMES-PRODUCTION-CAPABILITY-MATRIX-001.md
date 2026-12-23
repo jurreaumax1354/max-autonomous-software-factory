@@ -24,6 +24,10 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 
 <!-- coderabbit-ai-generated-section:v1:133af23bd97cef5a3419a1c8243e9aa4b669ed1b97b2c878daf602292b6f3a0b -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:bcbc3f3c84c8f4ade2ec0d3c1123da220f6f84fea5bdd0b311ef3e3c3d789cea -->
+
 | # | Capability | Verdict · maturity | Evidence, missing proof and accountable work |
 |---|---|---|---|
 | 01 | Intake | PASS · locally tested U01 | [Directory and ZIP imports](MAX-APP-GAMES-INTAKE-PLAN-001.md) produce planning records only. L Objective and Submission remain separate. |
@@ -35,11 +39,11 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 | 07 | Runtime and engine integration | PARTIAL · locally tested | Python CLI engines; separate Flutter and Vite source. [U03](u03-web-operator.md) executes restricted static Web only; Flutter and Vite remain blocked. |
 | 08 | Platform selection/configuration | PARTIAL · locally tested | [Intake tests](../tests/test_product_intake.py) cover immutable selections and distinct PWA requirements. U02 probes host tools and resolves planning descriptors only. |
 | 09 | Shared orchestration | PASS · cross-process tested for synthetic jobs | FactoryInbox.run_next and [five-tier tests](../tests/test_five_tier_production.py). U02 plans isolated parallel branches; live scheduling remains blocked. |
-| 10 | Platform-specific compilation | PARTIAL · implemented outside Factory | P:scripts/validate-selene.sh and Marketplace Web build; native project scaffolds only. [U04](u04-execution-report.md) adds isolated Android SDK commands, blocked before compilation. |
-| 11 | Build verification | PARTIAL · locally tested | L checks source, build and execution; U03–U05 independent artifact inspection on target hosts. |
-| 12 | Package generation | PARTIAL · locally tested | L build_archive creates Python archives. U03 produces verified Web and PWA ZIPs. U04 AAB and APK adapters are unqualified pending native tooling. |
+| 10 | Platform-specific compilation | PARTIAL · restricted native adapters | P:scripts/validate-selene.sh and Marketplace Web build; native project scaffolds only. [U04](u04-execution-report.md) adds isolated Android SDK commands, blocked before compilation. |
+| 11 | Build verification | PARTIAL · locally tested | L checks source, build and execution; U03 local Web; U04/U05 native verification remains blocked. |
+| 12 | Package generation | PARTIAL · locally tested | L build_archive creates Python archives. U03 produces verified Web and PWA ZIPs. U04 AAB and APK adapters are unqualified pending native tooling. [U05](u05-execution-report.md) exercises archive structure and ZIP integrity on synthetic data only. |
 | 13 | Submission assets | NOT IMPLEMENTED · designed | Example icons are inputs only. U06 capture build-linked screenshots, icons and localized descriptions. |
-| 14 | Signing and identity | PARTIAL · implemented, unverified signing | [U04 test-only policy](u04-android-operator.md); SDK signing not exercised, no production credentials. |
+| 14 | Signing and identity | PARTIAL · implemented, unverified signing | [U04 test-only policy](u04-android-operator.md); SDK signing not exercised, no production credentials. [U05](u05-ios-operator.md) allows unsigned archives only. |
 | 15 | Automated QA | PASS · locally tested for bounded cases | F:tests/test_tier_qualification.py; separate product tests exist. U03–U06 consume independent product suites. |
 | 16 | Runtime/device/browser compatibility | PARTIAL · historical Web checks | P:MAX-CHESS-REMEDIATION-002/TEST-RESULTS.md is revision-specific. U03 adds Chromium synthetic smoke and [offline PWA](u03-pwa-qualification.md); U06 needs physical devices. |
 | 17 | Security, privacy and accessibility | PARTIAL · documented plus limited tests | Q, scoped historical axe checks. U06 verify dependencies, permissions, SDK behavior, disclosures and human findings. |
@@ -49,6 +53,8 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 | 21 | Export and delivery | PARTIAL · implemented | L HANDOFF.txt and single manifest. U07 aggregate only accepted outputs and include failure ledger. |
 | 22 | Gate A | PARTIAL · locally tested | A validates one local product. U07 require all selected mandatory outputs and applicable human evidence. |
 | 23 | Authorized Gate B | PARTIAL · cross-process SIM | [Chain tests](../tests/test_full_chain.py) separate simulation permission. External account and outcome **NOT VERIFIED**. U08 separate authority. |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 
