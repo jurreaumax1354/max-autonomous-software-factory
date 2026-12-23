@@ -16,6 +16,10 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 
 <!-- coderabbit-ai-generated-section:v1:062df1ca5d12f3e2233e01660b62105546dafdc9e46610260aa9861276cc2f21 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:92073a8f1bd9f3d10061a3d09d1b5a3916e86a1a6d9a76939344a12b890a054a -->
+
 | # | Capability | Verdict · maturity | Evidence, missing proof and accountable work |
 |---|---|---|---|
 | 01 | Intake | PASS · locally tested U01 | [Directory and ZIP imports](MAX-APP-GAMES-INTAKE-PLAN-001.md) produce planning records only. L Objective and Submission remain separate. |
@@ -24,19 +28,19 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 | 04 | Requirements and configuration | PARTIAL · locally tested | U01 hashes configuration and records undeclared requirements. U02 records required profiles and unresolved resource ceilings. |
 | 05 | Architecture and technology selection | PARTIAL · implemented | C select_scaffold remains intact. [U02](MAX-APP-GAMES-ENGINE-ADAPTER-DISCOVERY-001.md) detects engines, pins recipes and rejects unsupported combinations. |
 | 06 | Assets and resources | PARTIAL · locally tested | L checks about.txt and source; U02 inventory fonts, media, rights and transformations. |
-| 07 | Runtime and engine integration | PARTIAL · locally tested | Python CLI engines; separate Flutter and Vite source. U03 integrate one real recipe; no generic runtime assumption. |
+| 07 | Runtime and engine integration | PARTIAL · locally tested | Python CLI engines; separate Flutter and Vite source. [U03](u03-web-operator.md) executes restricted static Web only; Flutter and Vite remain blocked. |
 | 08 | Platform selection/configuration | PARTIAL · locally tested | [Intake tests](../tests/test_product_intake.py) cover immutable selections and distinct PWA requirements. U02 probes host tools and resolves planning descriptors only. |
 | 09 | Shared orchestration | PASS · cross-process tested for synthetic jobs | FactoryInbox.run_next and [five-tier tests](../tests/test_five_tier_production.py). U02 plans isolated parallel branches; live scheduling remains blocked. |
 | 10 | Platform-specific compilation | PARTIAL · implemented outside Factory | P:scripts/validate-selene.sh and Marketplace Web build; native project scaffolds only. U03–U05 isolate workers. |
 | 11 | Build verification | PARTIAL · locally tested | L checks source, build and execution; U03–U05 independent artifact inspection on target hosts. |
-| 12 | Package generation | PARTIAL · locally tested | L build_archive creates Python archives. U03–U05 produce Web, APK, AAB, iOS packages. |
+| 12 | Package generation | PARTIAL · locally tested | L build_archive creates Python archives. U03 produces verified Web and PWA ZIPs. Native packages remain outstanding. |
 | 13 | Submission assets | NOT IMPLEMENTED · designed | Example icons are inputs only. U06 capture build-linked screenshots, icons and localized descriptions. |
 | 14 | Signing and identity | NOT IMPLEMENTED · scaffolded product settings | Selene placeholders. U04/U05 owner-controlled signer integration and independent identity checks. |
 | 15 | Automated QA | PASS · locally tested for bounded cases | F:tests/test_tier_qualification.py; separate product tests exist. U03–U06 consume independent product suites. |
-| 16 | Runtime/device/browser compatibility | PARTIAL · historical Web checks | P:MAX-CHESS-REMEDIATION-002/TEST-RESULTS.md is revision-specific. U06 collect current matrix. |
+| 16 | Runtime/device/browser compatibility | PARTIAL · historical Web checks | P:MAX-CHESS-REMEDIATION-002/TEST-RESULTS.md is revision-specific. U03 adds Chromium synthetic smoke and [offline PWA](u03-pwa-qualification.md); U06 needs physical devices. |
 | 17 | Security, privacy and accessibility | PARTIAL · documented plus limited tests | Q, scoped historical axe checks. U06 verify dependencies, permissions, SDK behavior, disclosures and human findings. |
 | 18 | Performance | PARTIAL · locally tested | L command timing is build telemetry; U06 define product budgets and measure on named devices. |
-| 19 | Integrity and reproducibility | PASS · locally tested for CLI | A and test_archive_ignores_filesystem_metadata. U07 repeat per destination with signing variance isolated. |
+| 19 | Integrity and reproducibility | PASS · locally tested for CLI | A and test_archive_ignores_filesystem_metadata. U03 repeated ZIP and manifest digests with fixed intake; U07 repeat for native outputs. |
 | 20 | Destination validation | PARTIAL · cross-process simulation | D and [SIM tests](../tests/test_sim_distribution.py) verify outcome contracts. U03–U06 add real package validators. |
 | 21 | Export and delivery | PARTIAL · implemented | L HANDOFF.txt and single manifest. U07 aggregate only accepted outputs and include failure ledger. |
 | 22 | Gate A | PARTIAL · locally tested | A validates one local product. U07 require all selected mandatory outputs and applicable human evidence. |
@@ -46,4 +50,12 @@ Verdicts concern the reusable pipeline unless explicitly limited. Evidence IDs: 
 
 <!-- /coderabbit-ai-generated:v1 -->
 
-No target platform has earned platform-qualified, operational or externally published status from this evidence. No destination build was attempted in this audit, so missing tools are blockers, not failed builds.
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:4f93b8984081deaf9c800e802eabda47c00f7f92057207df91748a0a1f189316 -->
+
+U03 locally qualifies restricted synthetic Web and PWA outputs only. Physical devices, complete platform policies, operational use and external publication remain unverified.
+
+<!-- /coderabbit-ai-generated:v1 -->

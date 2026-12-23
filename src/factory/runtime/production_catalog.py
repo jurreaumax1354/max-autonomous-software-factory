@@ -36,7 +36,7 @@ def _recipe(engine, targets, versions, tools, dependencies, config):
             "provenance": ORIGIN, "compatibility": "planning only"}
 
 
-def catalog():
+def catalog(*, chromium=False):
     recipes = {
         "static-web": _recipe("static-web", WEB, None, {"python": r"3\.(?:1[1-9]|[2-9]\d)\.\d+"},
                               ["index.html", "local asset closure"], "preserve relative tree"),
@@ -65,6 +65,12 @@ def catalog():
             "state": AdapterState.DISCOVERED, "validation_available": False,
             "connected": False,
         }
+    if chromium:
+        for key in WEB:
+            descriptor = adapters[key]
+            descriptor.update(version="1.1.0", recipes={"static-web": "static-web-candidate"},
+                              tools={"shared-chromium-cli": None},
+                              provenance="Factory U03 local Chromium smoke profile only")
     return {"contract": "production-catalog/v1", "recipes": recipes, "adapters": adapters}
 
 
@@ -87,8 +93,11 @@ def verify_catalog(data, pin):
             raise ValueError("invalid adapter")
 
 
-def resolve(data, detection, target, host):
-    verify_catalog(data, PIN)
+CHROMIUM_PIN = 'a3de3de995aa9d5aaaaccbf052a2865ec2618f29e4cea580f74f3920dc4c36ab'
+
+
+def resolve(data, detection, target, host, *, chromium=False):
+    verify_catalog(data, CHROMIUM_PIN if chromium else PIN)
     engine = detection["selected"]
     family = engine["family"] if engine else None
     recipe = data["recipes"].get(family)

@@ -3,6 +3,7 @@
 import argparse
 from dataclasses import asdict
 import json
+import os
 from pathlib import Path
 
 from factory.core.models import JobId
@@ -44,7 +45,7 @@ def _tasks(context, targets):
     return tasks
 
 
-def discover(store: Path, product_id: str, checkpoint: str, source: Path):
+def discover(store: Path, product_id: str, checkpoint: str, source: Path, *, chromium=False):
     record = reconcile(store, product_id, checkpoint)
     plan = record["plan"]
     intake = plan["intake"]
@@ -53,13 +54,17 @@ def discover(store: Path, product_id: str, checkpoint: str, source: Path):
         raise ValueError("source differs from pinned intake")
     request = intake["request"]
     engine = detect(snapshot, files, request.get("engine", []))
-    registry = registry_api.catalog()
+    registry = registry_api.catalog(chromium=True) if chromium else registry_api.catalog()
     host = probe()
-    branches = {target: registry_api.resolve(registry, engine, target, host) for target in request["targets"]}
+    if chromium:
+        present = os.access("/usr/local/bin/coderabbit-agent-browser", os.X_OK)
+        host["tools"]["shared-chromium-cli"] = {"status": "READY" if present else "MISSING"}
+    branches = {target: registry_api.resolve(registry, engine, target, host, chromium=chromium)
+                for target in request["targets"]}
     body = {
         "contract": "execution-plan/v1", "production_plan_sha256": record["plan_sha256"],
         "checkpoint": checkpoint, "job": plan["job"], "product": request,
-        "source_sha256": intake["source_sha256"], "catalog_sha256": registry_api.PIN,
+        "source_sha256": intake["source_sha256"], "catalog_sha256": registry_api.CHROMIUM_PIN if chromium else registry_api.PIN,
         "engine": engine, "host": host, "destinations": branches,
         "dependencies": snapshot["dependencies"], "manifests": snapshot["manifests"],
         "limits": registry_api.LIMITS, "requires": plan["requires"], "criteria": plan["criteria"],
@@ -80,10 +85,11 @@ def main():
     parser.add_argument("product")
     parser.add_argument("checkpoint")
     parser.add_argument("source", type=Path)
+    parser.add_argument("--chromium", action="store_true")
     parser.add_argument("--expect", help="independently retained execution plan digest")
     args = parser.parse_args()
     try:
-        result = discover(args.store, args.product, args.checkpoint, args.source)
+        result = discover(args.store, args.product, args.checkpoint, args.source, chromium=args.chromium)
         if args.expect is not None and args.expect != result["sha256"]:
             parser.error("execution plan changed")
     except (ValueError, KeyError, TypeError, OSError, RecursionError) as exc:
