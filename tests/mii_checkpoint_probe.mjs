@@ -1,39 +1,15 @@
 // Offline integration probe: Node 24, pinned Portal Git objects and a synthetic D1-shaped SQLite fixture.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { registerHooks, stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
-const [, , repo, custody] = process.argv;
-const rev = "fbfe459d5741ca6438daa72f6dbee79652bea38f";
-registerHooks({
-  resolve(name, context, next) {
-    if (name.startsWith("mii:") || (context.parentURL?.startsWith("mii:") && name.startsWith("."))) {
-      return { shortCircuit: true, url: new URL(name.replace(/\.js$/, ".ts"), context.parentURL).href };
-    }
-    return next(name, context);
-  },
-  load(url, context, next) {
-    if (!url.startsWith("mii:")) return next(url, context);
-    const path = new URL(url).pathname.slice(1).replace(/(\/[^/.]+)$/, "$1.ts");
-    let source = execFileSync("git", ["-C", repo, "show", rev + ":" + path], { encoding: "utf8" });
-    // Import only the real hash function; staff JWT dependencies are outside this local test.
-    if (path === "apps/worker/src/access.ts") {
-      source = source.match(/export async function sha256\b[^]*?\n}/)[0];
-    }
-    return { shortCircuit: true, format: "module", source: path.endsWith(".json")
-      ? "export default " + JSON.stringify(JSON.parse(source))
-      : stripTypeScriptTypes(source, { mode: "transform" }) };
-  },
-});
+import { MiiLifecycle, executeMiiGraph } from "./pinned_mii.mjs";
 
-const { MiiLifecycle } = await import("mii:/apps/worker/src/mii-lifecycle.ts");
-const { executeMiiGraph } = await import("mii:/icvs/mii-execution.ts");
+const custody = process.argv[3];
 const job = readFileSync(join(custody, "pwa/job.json"));
 assert.equal(createHash("sha256").update(job).digest("hex"),
   "44d22868078ee493b5f46eac9f6f7a262cc149f7bfe85c64f741fa622d6058e0");

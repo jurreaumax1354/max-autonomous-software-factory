@@ -56,6 +56,71 @@ class ReadinessTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "receipt result"):
                 audit.candidate(index, "web+pwa", proof, receipt)
 
+    def _derivative(self):
+        index = json.loads((self.first / "pwa/index.json").read_bytes())
+        row = index["branches"]["web+pwa"]
+        folder = self.first / "pwa" / row["job"]
+        proof = json.loads((folder / "qualification.json").read_bytes())
+        receipt = json.loads((folder / "acceptance.json").read_bytes())
+        return index, row, proof, receipt
+
+    def _repin(self, row, proof, receipt):
+        receipt["result_sha256"] = _digest(receipt["result"])
+        proof["evidence_sha256"]["acceptance.json"] = _digest(receipt)
+        row["evidence_sha256"] = proof["evidence_sha256"]
+        row["qualification_sha256"] = _digest(proof)
+
+    def test_earlier_package_decision_cannot_approve_acceptance(self):
+        index, row, proof, receipt = self._derivative()
+        old = next(d for d in proof["authorization"] if d["task"].endswith("/package"))
+        receipt["authorization"] = {k: old[k] for k in receipt["authorization"]}
+        self._repin(row, proof, receipt)
+        with self.assertRaisesRegex(ValueError, "acceptance decision"):
+            audit.candidate(index, "web+pwa", proof, receipt)
+
+    def test_reused_decision_identifier(self):
+        index, row, proof, receipt = self._derivative()
+        proof["authorization"][0]["decision_id"] = receipt["authorization"]["decision_id"]
+        row["authorization"] = proof["authorization"]
+        self._repin(row, proof, receipt)
+        with self.assertRaisesRegex(ValueError, "acceptance decision"):
+            audit.candidate(index, "web+pwa", proof, receipt)
+
+    def test_parent_and_eligibility_substitution(self):
+        for key in ("parent_index_sha256", "eligibility_sha256"):
+            index, row, proof, receipt = self._derivative()
+            receipt["result"][key] = "a" * 64
+            self._repin(row, proof, receipt)
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "parent lineage"):
+                audit.candidate(index, "web+pwa", proof, receipt)
+
+    def test_altered_acceptance_history(self):
+        for field, value in (("accepted_at", "2026-01-01T00:00:00Z"), ("job", "wrong-job")):
+            index, row, proof, receipt = self._derivative()
+            receipt[field] = value
+            self._repin(row, proof, receipt)
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "acceptance history"):
+                audit.candidate(index, "web+pwa", proof, receipt)
+
+    def test_cancelled_history_is_not_complete(self):
+        index, row, proof, receipt = self._derivative()
+        proof["cancelled"] = True
+        self._repin(row, proof, receipt)
+        with self.assertRaisesRegex(ValueError, "acceptance history"):
+            audit.candidate(index, "web+pwa", proof, receipt)
+
+    def test_replayed_run_is_not_independent_reproduction(self):
+        result = audit.assess((self.first, self.a), (self.first, self.a))
+        self.assertEqual(result["comparison"]["web+pwa"], "SAME_ATTEMPT")
+
+    def test_missing_parent_index_quarantines_both(self):
+        with TemporaryDirectory() as tmp:
+            tree = shutil.copytree(self.first, Path(tmp) / "copy")
+            (tree / "jobs/index.json").unlink()
+            rows, records = audit.inspect(tree, self.a)
+            self.assertFalse(records)
+            self.assertEqual([r["status"] for r in rows.values()], ["QUARANTINED"] * 2)
+
     def test_expiry_boundary(self):
         index = json.loads((self.first / "pwa/index.json").read_bytes())
         folder = self.first / "pwa" / index["branches"]["web+pwa"]["job"]

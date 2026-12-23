@@ -23,6 +23,43 @@ def pinned(path, checkpoint):
     return strict_json(raw)
 
 
+def _verify_history(index, row, proof, receipt):
+    """One terminal decision for this branch. Packaging permission is not acceptance."""
+    target = row["target"]
+    auth = receipt["authorization"]
+    decisions = proof["authorization"]
+    accept = [task["id"] for task in proof["tasks"]
+              if task["stage"] == "accept" and task["target"] == target]
+    matched = [d for d in decisions if d["task"] in accept]
+    if (len(accept) != 1 or len(matched) != 1
+            or len({d["decision_id"] for d in decisions}) != len(decisions)
+            or any(d["allowed"] is not True for d in decisions)
+            or matched[0]["principal"] != "local-icv:package" or matched[0]["action"] != "package"
+            or auth != {k: matched[0][k] for k in ("allowed", "provider_id", "decision_id",
+                                                   "reason", "evidence_reference")}):
+        raise ValueError("missing or replayed acceptance decision")
+    if (receipt["job"] != row["job"] or not receipt["transaction"]
+            or receipt["accepted_at"] != proof["accepted_at"]
+            or proof["production_plan_sha256"] != index["production_plan_sha256"]
+            or proof["cancelled"] is not False or proof["failures"]
+            or proof["acceptance_state"] != "COMPLETE" or proof["disposition"] != "LOCAL_ONLY"
+            or any(proof[k] != row[k] for k in ("authorization", "checkpoints", "evidence_sha256",
+                                                 "manifest_sha256", "stages", "failures"))):
+        raise ValueError("inconsistent acceptance history")
+    result = receipt["result"]
+    if (result["inventory"] != row["inventory"] or result["scaffold"] != row["recipe"]["id"]
+            or result["browser_sha256"] != _digest(proof["browser"])):
+        raise ValueError("receipt result evidence mismatch")
+    if target == first_party_pwa.TARGET:
+        parent = index["branches"]["web"]
+        if (index["parent_index_sha256"] != first_party_pwa.INDEX
+                or result["parent_index_sha256"] != first_party_pwa.INDEX
+                or result["eligibility_sha256"] != index["eligibility_sha256"]
+                or parent["artifact_sha256"] != first_party_pwa.web.PACKAGE
+                or parent["transaction"] == row["transaction"] or parent["local_pass"] is not True):
+            raise ValueError("broken Web parent lineage")
+
+
 def candidate(index, target, qualification, receipt):
     """Project a reconciled branch into a non-authorizing, digest-bound review request."""
     row = index["branches"][target]
@@ -37,9 +74,6 @@ def candidate(index, target, qualification, receipt):
             or _digest(result) != receipt["result_sha256"]
             or receipt["manifest_sha256"] != row["manifest_sha256"]
             or receipt["authorization"]["allowed"] is not True
-            or not any(d["decision_id"] == receipt["authorization"]["decision_id"]
-                       and d["provider_id"] == receipt["authorization"]["provider_id"]
-                       and d["action"] == "package" and d["allowed"] is True for d in row["authorization"])
             or receipt["transaction"] != row["transaction"]
             or qualification["transaction"] != row["transaction"]
             or qualification["target"] != target or qualification["job"] != row["job"]
@@ -58,6 +92,7 @@ def candidate(index, target, qualification, receipt):
                     adapter_sha256=_digest(row["adapter"]))
     if any(result.get(k) != v for k, v in expected.items()):
         raise ValueError("receipt result mismatch")
+    _verify_history(index, row, qualification, receipt)
     binding = dict(expected, transaction=row["transaction"], recipe=row["recipe"]["id"],
                    qualification_sha256=row["qualification_sha256"],
                    acceptance_sha256=row["evidence_sha256"]["acceptance.json"],
@@ -72,19 +107,29 @@ def candidate(index, target, qualification, receipt):
 
 def inspect(custody, checkpoint):
     """Resolve both roots independently: a derivative execution never owns its parent's build ID."""
-    web = consolidated_export.reconcile(custody / "accepted-store", custody / "input/source",
-                                        custody / "jobs", first_party_pwa.INDEX)
     rows, records = {}, {}
     for target, folder in (("web", "jobs"), (first_party_pwa.TARGET, "pwa")):
         try:
-            index = web if target == "web" else proof_world_pwa.reconcile(
-                custody, custody / folder, checkpoint)
+            if target == "web":
+                index = consolidated_export.reconcile(custody / "accepted-store", custody / "input/source",
+                                                       custody / folder, first_party_pwa.INDEX)
+                web = index
+            else:
+                if "web" not in records:
+                    raise ValueError("unverified parent")
+                index = proof_world_pwa.reconcile(custody, custody / folder, checkpoint)
+                if index["branches"]["web"] != web["branches"]["web"]:
+                    raise ValueError("substituted parent")
             row = index["branches"][target]
             if not row["local_pass"]:
                 raise ValueError("unqualified branch")
             root = custody / folder / row["job"]
             evidence = pinned(root / "qualification.json", row["qualification_sha256"])
             receipt = pinned(root / "acceptance.json", row["evidence_sha256"]["acceptance.json"])
+            if target == first_party_pwa.TARGET and (
+                    datetime.fromisoformat(receipt["accepted_at"]) <
+                    datetime.fromisoformat(records["web"]["accepted_at"])):
+                raise ValueError("derivative predates parent")
             rows[target] = candidate(index, target, evidence, receipt)
             records[target] = evidence
         except consolidated_export.ERRORS as exc:
