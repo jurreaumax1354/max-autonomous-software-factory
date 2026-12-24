@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>MAX Pattern Lab</title><link rel="stylesheet" href="style.css"><script defer src="main.js"></script></head>
+<body><main><header><b>MAX</b><small>Puzzle collection / 01</small></header>
+<section><div><small>Logic · 12 boards</small><h1>Pattern <em>Lab</em></h1>
+<p>Turn every ring into a diamond. Press a tile to flip it and its neighbors above, below, left and right.</p>
+<p>Use keys 1–9, from top left to bottom right, or tap a tile.</p>
+<p id="status" role="status"></p><button id="hint">Show hint</button></div>
+<article><div class="row"><span id="level"></span><span id="score"></span></div>
+<div class="grid" aria-label="Puzzle board" role="group"></div>
+<div class="row"><button id="undo">Undo</button><button id="reset">Reset</button><button class="primary" id="next" disabled>Next</button></div></article></section>
+<footer><span id="best"></span><span>Local play / No ads</span></footer></main></body></html>

@@ -1,0 +1,12 @@
+{
+  "focus": {
+    "style.css": "ca4ff23a69576165f92c21a8909dc51d20b17afac287ea54002c24beed9e707f",
+    "index.html": "b26d9c3ec3167007b97b635441523aacb58d2aa9c24312ea7b4345f413f85dd3",
+    "main.js": "6e24e57acbafe80173df7458bdae99f0ed82eaa6a9733e2639191fa57cd4dba0"
+  },
+  "pattern": {
+    "style.css": "ca4ff23a69576165f92c21a8909dc51d20b17afac287ea54002c24beed9e707f",
+    "index.html": "3bfa5007433c8d6b042d8b39e53050ae26f7dbee7c5fef269339f759d328753a",
+    "main.js": "07696ec1391d19012d47616844b327c7874177078f30e70814e0f53f15dbe5a0"
+  }
+}

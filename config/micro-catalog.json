@@ -1,0 +1,13 @@
+{
+  "currency": "USD",
+  "pricing": "PROPOSED_ONLY",
+  "advertising": false,
+  "checkout": null,
+  "items": [
+    {"sku":"MAX-PRM","name":"Portal Runner Micro","priceMinor":399,"category":"game","gamesTier":null},
+    {"sku":"MAX-FOCUS","name":"MAX Focus Timer","priceMinor":499,"category":"micro-app","source":"focus"},
+    {"sku":"MAX-MATRIX","name":"MAX Decision Matrix","priceMinor":699,"category":"micro-app"},
+    {"sku":"MAX-PATTERN","name":"MAX Pattern Lab","priceMinor":399,"category":"game","gamesTier":null,"source":"pattern"},
+    {"sku":"MAX-HABIT","name":"MAX Habit Tracker","priceMinor":499,"category":"micro-app"}
+  ]
+}

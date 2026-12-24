@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>MAX Focus Timer</title><link rel="stylesheet" href="style.css"><script defer src="main.js"></script></head>
+<body><main><header><b>MAX</b><small>Productivity / 01</small></header>
+<section><div><small>One task at a time</small><h1>Focus <em>Timer</em></h1>
+<p>Choose a session, start the clock and give one thing your full attention.</p>
+<nav aria-label="Duration presets"><button>15 min</button><button>25 min</button><button>50 min</button></nav>
+<details><summary>Custom preset</summary>
+<label>Minutes <input type="number" id="minutes" min="1" max="120" value="30" required></label> <button id="save">Save</button></details>
+<p id="status" role="status"></p></div>
+<article><div class="row"><span id="mode">Ready</span><span id="count"></span></div>
+<div id="clock"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="50"/><circle id="progress" cx="55" cy="55" r="50" pathLength="100" stroke-dasharray="100"/></svg>
+<output role="timer" aria-live="off" id="time"></output></div>
+<div class="row"><button class="primary" id="toggle">Start</button><button id="reset">Reset</button></div></article></section>
+<footer><span>On this device only</span><button id="export">Export CSV</button><button id="clear">Clear history</button></footer></main></body></html>
